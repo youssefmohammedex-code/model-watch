@@ -65,17 +65,17 @@ The good candidate needed 223 reviewed articles (median), and 484 or fewer in 90
 
 ### What does it cost?
 
-One article per request, on a laptop CPU (AMD Ryzen 7 4750U), 300 requests each.
+One article per request, on a laptop CPU (AMD Ryzen 7 4750U) with nothing else running, 900 requests each.
 
 | | Median | Slowest 5% take over |
 |---|---|---|
-| The model alone, without a web service | 15.8 ms | 40.6 ms |
-| Through the service: saved and watched | 33.8 ms | 75.8 ms |
-| The same, while another model is on trial | 41.9 ms | 96.4 ms |
+| The model alone, without a web service | 5.9 ms | 8.5 ms |
+| Through the service: saved and watched | 14.0 ms | 17.6 ms |
+| The same, while another model is on trial | 17.2 ms | 21.0 ms |
 
-**Another program was using about half of the processor,** so read these as a comparison, not as the best the laptop can do. The conditions took turns, so all of them were slowed down alike.
+Shorter runs on the same laptop gave medians up to a third higher, so read these as rough sizes.
 
-Measuring paid off twice. Every request was fetching 2,000 numbers from the database only to learn which model is live; without that, everything around the model fell from 11.4 to 3.3 ms. And the model on trial used every processor core, which added about 22 ms to each user's request. Limited to two, it adds about 8.
+**A busy laptop misleads.** I first measured while another program was using half of the processor. Every time was more than twice as long, and two changes I had made for speed looked like big wins. Measured again on the quiet laptop, one saves half a millisecond per request and the other doesn't lower the median at all.
 
 ## Run it
 

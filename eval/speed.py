@@ -1,4 +1,4 @@
-"""What do saving, watching and trying out a model cost each request? About a minute.
+"""What do saving, watching and trying out a model cost each request? About two minutes.
 
     python -m eval.speed
 
@@ -8,7 +8,7 @@ Starts the API and the worker on a temporary SQLite database and sends one artic
     watched         through the API, saved and checked
     with a trial    the same, while the worker lets the other model answer every article too
 
-The conditions take turns, in 5 rounds, so a slow moment of the laptop hits all of them.
+The conditions take turns, in 15 rounds, so a slow moment of the laptop hits all of them.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from modelwatch.models import ModelFolder
 
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8123
-ROUNDS, REQUESTS = 5, 60
+ROUNDS, REQUESTS = 15, 60
 
 
 def times(call, texts: list[str], at_once: int = 1) -> tuple[list[float], float]:

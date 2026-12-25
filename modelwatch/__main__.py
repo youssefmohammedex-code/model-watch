@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     settings = Settings()
-    # The candidate model isn't in a hurry. With every core, it would slow down the answers users are waiting for.
+    # The candidate model isn't in a hurry, so it leaves most of the processor to the answers users are waiting for.
     service = make_service(settings, WORKER_THREADS if args.command == "worker" else None)
     try:
         if args.command == "setup":

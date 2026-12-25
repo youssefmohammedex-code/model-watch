@@ -1,0 +1,67 @@
+{
+  "articles": 500,
+  "trials": 2000,
+  "max_reviews": 2000,
+  "accuracy": {
+    "classic": 0.874,
+    "recent": 0.914,
+    "more-old-news": 0.852,
+    "short-copies": 0.868
+  },
+  "recent": {
+    "wins": 25,
+    "losses": 5,
+    "this service": {
+      "better": 1.0,
+      "worse": 0.0,
+      "unclear": 0.0,
+      "median_reviews": 223,
+      "p90_reviews": 484
+    }
+  },
+  "more-old-news": {
+    "wins": 15,
+    "losses": 26,
+    "this service": {
+      "better": 0.001,
+      "worse": 0.789,
+      "unclear": 0.209,
+      "median_reviews": 798,
+      "p90_reviews": 1670
+    }
+  },
+  "short-copies": {
+    "wins": 11,
+    "losses": 14,
+    "this service": {
+      "better": 0.004,
+      "worse": 0.14,
+      "unclear": 0.857,
+      "median_reviews": 672,
+      "p90_reviews": 1666
+    }
+  },
+  "equal models": {
+    "this service": {
+      "better": 0.033,
+      "worse": 0.04,
+      "unclear": 0.927,
+      "median_reviews": 348,
+      "p90_reviews": 1356
+    },
+    "checking a p-value": {
+      "better": 0.117,
+      "worse": 0.127,
+      "unclear": 0.756,
+      "median_reviews": 613,
+      "p90_reviews": 1681
+    },
+    "counting volunteers": {
+      "better": 1.0,
+      "worse": 0.0,
+      "unclear": 0.0,
+      "median_reviews": 24,
+      "p90_reviews": 35
+    }
+  }
+}

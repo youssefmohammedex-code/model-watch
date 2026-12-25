@@ -1,0 +1,36 @@
+# The whole service: docker compose up --build
+# Then make a key: docker compose exec api python -m modelwatch key add me --admin
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: modelwatch
+      POSTGRES_USER: modelwatch
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-only-reachable-inside-compose}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "modelwatch"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: .
+    image: model-watch
+    environment: &settings
+      DATABASE_URL: postgresql://modelwatch:${DB_PASSWORD:-only-reachable-inside-compose}@db/modelwatch
+      REVIEW_SHARE: ${REVIEW_SHARE:-0.1}
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  worker:
+    image: model-watch
+    command: python -m modelwatch worker
+    environment: *settings
+    healthcheck: {disable: true}
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  database:

@@ -33,7 +33,7 @@ def main() -> None:
     demo = {"old": [{"text": t, "topic": LABELS[y]} for t, y in zip(old.text, old.label, strict=True)], "new": []}
     for name in ("eval/recent_news.jsonl", "eval/headlines.jsonl"):
         lines = [json.loads(line) for line in (source / name).read_text(encoding="utf-8").splitlines()]
-        demo["new"] += [{"text": text, "topic": LABELS[y], "date": date, "url": line["url"]}
+        demo["new"] += [{"text": text, "title": line["title"], "topic": LABELS[y], "date": date, "url": line["url"]}
                         for text, y, date, line in zip(*articles(source / name), lines, strict=True)]
     demo["references"] = {}
     for name in ("classic", "recent"):
@@ -42,7 +42,8 @@ def main() -> None:
         reference = {"familiarity": [round(a.familiarity, 4) for a in answers],
                      "topics": np.bincount([LABELS.index(a.label) for a in answers], minlength=4).tolist(),
                      "source": "2,000 articles from 2004"}
-        (ROOT / "models" / name / "reference.json").write_text(json.dumps(reference) + "\n", encoding="utf-8")
+        path = ROOT / "models" / name / "reference.json"
+        path.write_text(json.dumps(reference) + "\n", encoding="utf-8", newline="\n")
         demo["references"][name] = reference
         for kind in ("old", "new"):
             rows = demo[kind]
@@ -51,7 +52,7 @@ def main() -> None:
                 r[name] = [a.label, a.confidence, round(a.familiarity, 4)]
             print(name, kind, f"{np.mean([r[name][0] == r['topic'] for r in rows]):.1%} right of {len(rows)}")
     (ROOT / "web" / "demo.json").write_text(json.dumps(demo, ensure_ascii=False, separators=(",", ":")) + "\n",
-                                            encoding="utf-8")
+                                            encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

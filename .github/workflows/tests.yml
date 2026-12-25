@@ -1,0 +1,67 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt -r requirements-test.txt
+      - run: python -m pytest -q
+      - run: ruff check .
+
+  postgres:
+    name: pytest (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt -r requirements-test.txt
+      - run: python -m pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      REVIEW_SHARE: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Classify an article, put the other model on trial, and wait for the worker's answer
+        run: |
+          key=$(docker compose exec -T api python -m modelwatch key add ci --admin | head -n 1)
+          call() { curl -sS --fail-with-body -H "Authorization: Bearer $key" -H 'Content-Type: application/json' "$@"; }
+          call localhost:8000/v1/trial -d '{"model": "recent"}'
+          call localhost:8000/v1/classify -d '{"texts": ["The striker scored twice as United beat City 3-1."]}' | tee out.json
+          grep -q '"topic":"Sports"' out.json
+          for i in $(seq 1 30); do
+            call localhost:8000/v1/status | grep -q '"answered":1' && exit 0
+            sleep 1
+          done
+          exit 1
+      - if: failure()
+        run: docker compose logs
+      - run: docker image ls model-watch

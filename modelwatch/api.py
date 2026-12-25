@@ -249,6 +249,6 @@ def page() -> FileResponse:
 
 @app.get("/web/{name}", include_in_schema=False)
 def web_file(name: str) -> FileResponse:
-    if name not in ("page.js", "style.css"):
+    if name not in ("page.js", "style.css", "archivo.woff2"):
         raise Problem(404, "Not found")
     return FileResponse(ROOT / "web" / name)

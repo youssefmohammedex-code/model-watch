@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
@@ -14,12 +15,12 @@ from modelwatch.models import ModelFolder
 from modelwatch.service import Problem, Service
 from modelwatch.settings import ROOT, Settings
 
+WORKER_THREADS = 2
 
-def make_service(settings: Settings) -> Service:
-    from pathlib import Path
 
-    return Service(connect(settings.url), ModelFolder(Path(settings.models_dir), int(settings.threads) or None),
-                   float(settings.review_share))
+def make_service(settings: Settings, threads: int | None = None) -> Service:
+    models = ModelFolder(Path(settings.models_dir), threads or int(settings.threads) or None)
+    return Service(connect(settings.url), models, float(settings.review_share))
 
 
 def migrate(settings: Settings) -> None:
@@ -45,7 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     settings = Settings()
-    service = make_service(settings)
+    # The candidate model isn't in a hurry. With every core, it would slow down the answers users are waiting for.
+    service = make_service(settings, WORKER_THREADS if args.command == "worker" else None)
     try:
         if args.command == "setup":
             migrate(settings)

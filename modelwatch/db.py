@@ -60,9 +60,10 @@ class Deployment(Base):
     model: Mapped[str] = mapped_column(String(100))
     reason: Mapped[str] = mapped_column(String(300))
     started_at: Mapped[datetime] = mapped_column(UtcTime, default=now)
-    # What normal traffic looks like for this model: the alerts compare the latest articles with this.
-    reference: Mapped[list[float]] = mapped_column(JSON)
-    reference_topics: Mapped[list[int]] = mapped_column(JSON)
+    # What normal traffic looks like for this model: the alerts compare the latest articles with this. Up to 2,000
+    # numbers, so they are only fetched when used: every request reads this table to see which model is live.
+    reference: Mapped[list[float]] = mapped_column(JSON, deferred=True)
+    reference_topics: Mapped[list[int]] = mapped_column(JSON, deferred=True)
     reference_from: Mapped[str] = mapped_column(String(200))
 
 

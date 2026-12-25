@@ -29,6 +29,7 @@ from modelwatch.settings import ROOT
 STEP = 20
 WARM_UP = 260  # old articles already in the copy when a visitor arrives, so the chart isn't empty
 MAX_COPIES = 40
+SEED = None  # a number gives every visitor the articles in the same order; the tests do that
 TOPICS = ["World", "Sports", "Business", "Sci/Tech"]
 
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -72,7 +73,7 @@ class Copy:
         Base.metadata.create_all(engine)
         self.service = Service(engine, MODELS, review_share=1.0)
         self.service.set_up("classic")
-        rng = random.Random()
+        rng = random.Random(SEED)
         self.waiting = {kind: rng.sample(recording()[kind], len(recording()[kind])) for kind in ("old", "new")}
         self.latest: list[dict] = []
         self.play("old", WARM_UP)
@@ -85,8 +86,9 @@ class Copy:
         for row, a in zip(rows, batch, strict=True):
             self.service.correct(row.id, a["topic"], "review")
         self.work()
-        self.latest = [{"text": a["text"], "url": a.get("url"), "date": a.get("date"), "right": a["topic"],
-                        "answer": r.label, "model": model} for r, a in zip(rows, batch, strict=True)][-STEP:]
+        self.latest = [{"text": a.get("title") or a["text"], "url": a.get("url"), "year": a.get("date", "2004")[:4],
+                        "right": a["topic"], "answer": r.label, "model": model}
+                       for r, a in zip(rows, batch, strict=True)][-STEP:]
 
     def work(self) -> None:
         while worker.work_once(self.service):

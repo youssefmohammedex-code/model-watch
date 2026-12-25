@@ -1,0 +1,86 @@
+{
+  "streams": 1000,
+  "articles_per_stream": 2000,
+  "window": 200,
+  "check_every": 25,
+  "limits": {
+    "news": 1.96,
+    "topics": 16.93
+  },
+  "accuracy": {
+    "old_test": 0.922,
+    "new_test": 0.8783
+  },
+  "old news": {
+    "news": {
+      "streams_with_alert": 0.049,
+      "median_articles": null,
+      "p90_articles": null
+    },
+    "topics": {
+      "streams_with_alert": 0.028,
+      "median_articles": null,
+      "p90_articles": null
+    }
+  },
+  "10% newer": {
+    "news": {
+      "streams_with_alert": 0.278,
+      "median_articles": null,
+      "p90_articles": null
+    },
+    "topics": {
+      "streams_with_alert": 0.019,
+      "median_articles": null,
+      "p90_articles": null
+    }
+  },
+  "25% newer": {
+    "news": {
+      "streams_with_alert": 0.913,
+      "median_articles": 675,
+      "p90_articles": 1950
+    },
+    "topics": {
+      "streams_with_alert": 0.017,
+      "median_articles": null,
+      "p90_articles": null
+    }
+  },
+  "50% newer": {
+    "news": {
+      "streams_with_alert": 1.0,
+      "median_articles": 200,
+      "p90_articles": 375
+    },
+    "topics": {
+      "streams_with_alert": 0.038,
+      "median_articles": null,
+      "p90_articles": null
+    }
+  },
+  "all newer": {
+    "news": {
+      "streams_with_alert": 1.0,
+      "median_articles": 200,
+      "p90_articles": 200
+    },
+    "topics": {
+      "streams_with_alert": 0.119,
+      "median_articles": null,
+      "p90_articles": null
+    }
+  },
+  "old news, sports doubled": {
+    "news": {
+      "streams_with_alert": 0.263,
+      "median_articles": null,
+      "p90_articles": null
+    },
+    "topics": {
+      "streams_with_alert": 1.0,
+      "median_articles": 200,
+      "p90_articles": 300
+    }
+  }
+}

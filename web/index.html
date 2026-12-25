@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model watch: notices when a model goes out of date</title>
+  <meta name="description" content="Send newer articles to a news model trained in 2004, watch the alert go off, and replace the model safely.">
+  <link rel="preload" href="web/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="web/style.css">
+</head>
+<body data-mood="calm">
+  <header class="field">
+    <nav>
+      <strong>Model watch</strong>
+      <span class="links">
+        <a href="https://github.com/youssefmohammedex-code/model-watch">Code and results</a>
+        <a href="docs">API</a>
+      </span>
+    </nav>
+
+    <div class="say" aria-live="polite">
+      <h1 id="headline">A news model trained in 2004 is reading the news</h1>
+      <p id="detail">Getting your copy ready. The first visit can take a minute, while the server wakes up.</p>
+    </div>
+    <div class="buttons" id="buttons"></div>
+    <p class="problem" id="problem" role="alert" hidden></p>
+
+    <figure id="chart">
+      <figcaption>How different the last 200 articles look from the ones the model was checked on</figcaption>
+      <div class="plot"><svg id="plot" role="img" aria-label="Line chart, with the same numbers in the table below"></svg>
+        <div class="tip" id="tip" hidden></div></div>
+      <details><summary>The numbers as a table</summary><div class="scroll"><table>
+        <thead><tr><th>Up to article</th><th>Difference in the articles</th><th>Difference in the mix of topics</th></tr></thead>
+        <tbody id="numbers"></tbody></table></div></details>
+    </figure>
+  </header>
+
+  <main>
+    <section id="own" hidden>
+      <form id="key-form">
+        <label for="key">Admin key</label>
+        <input id="key" type="password" autocomplete="off" required>
+        <button>Open the dashboard</button>
+        <p>Make one with <code>python -m modelwatch key add NAME --admin</code>. It is kept only until you close this tab.</p>
+      </form>
+      <div id="review" hidden>
+        <h2>Articles to review</h2>
+        <p>These were picked at random. Give the right topic without looking at what a model said.</p>
+        <ol id="queue"></ol>
+      </div>
+    </section>
+
+    <section class="two">
+      <div id="latest-box">
+        <h2>Just in</h2>
+        <ul id="latest"></ul>
+      </div>
+      <div id="doing">
+        <h2>How the models are doing</h2>
+        <div id="score"></div>
+        <h2>What happened</h2>
+        <ol id="log"></ol>
+      </div>
+    </section>
+
+    <section id="about">
+      <h2>What you are looking at</h2>
+      <p>A model that sorts news into World, Sports, Business and Sci/Tech learned from articles written in 2004. News
+        moves on, and a model never says that it is falling behind. This service saves every answer, compares each
+        200 latest articles with ordinary ones, and raises an alert when they stop looking alike. A newer model can then
+        answer the same articles unseen, and takes over only once it has shown it is better.</p>
+      <p>This is a private copy of the real service, with its own database. Two things are stand-ins: the models' answers
+        were worked out beforehand, so a small free server can keep up, and a pretend reviewer checks every article. In
+        real use people check a random sample.</p>
+      <p>Newer articles: the headline and first sentence, from <a href="https://en.wikinews.org">Wikinews</a>,
+        <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a> or
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Older ones:
+        <a href="http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html">AG's corpus of news articles</a>.
+        Running the service yourself? <a href="?own">Open your dashboard</a>.</p>
+    </section>
+  </main>
+  <script src="web/page.js" type="module"></script>
+</body>
+</html>

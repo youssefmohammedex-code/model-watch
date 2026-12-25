@@ -159,7 +159,7 @@ flowchart LR
 - The usage limit per key is counted in the database, so requests that arrive at the same instant can go slightly over it.
 - Someone has to review articles. At the usual one in ten picked for review, the good candidate above would need about 2,200 articles of traffic.
 - In the demo, the models' answers were worked out beforehand and a pretend reviewer checks every article. The checks, alerts, trials and switches are the real code, on a private in-memory database for each visitor.
-- The online demo has no server. The same Python code runs in the visitor's browser with [Pyodide](https://pyodide.org), a download of about 11 MB. On the laptop above it was ready 10 to 14 seconds after the page opened; the page shows its opening scene at once, and clicks wait their turn. The API, the keys and the worker are not part of it.
+- The online demo has no server. The same Python code runs in the visitor's browser with [Pyodide](https://pyodide.org), a download of about 11 MB. On the laptop above, busy with another program, it was ready 23 to 31 seconds after the page opened; the page shows its opening scene at once, and clicks wait their turn. The API, the keys and the worker are not part of it.
 
 ## Tests
 

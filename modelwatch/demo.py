@@ -1,22 +1,21 @@
 """The demo on the front page: every visitor gets a private copy of the service to play with.
 
 A copy is the real service on its own in-memory database: the same saving, checks, alerts, trials and switches. Two
-things are stand-ins. The models' answers were computed beforehand (eval/make_demo.py), so a small free server can keep
-up, and a pretend reviewer gives the right topic of every article, where the real service asks people about a sample.
+things are stand-ins. The models' answers were computed beforehand (eval/make_demo.py), so visitors don't have to
+download the models, and a pretend reviewer gives the right topic of every article, where the real service asks people
+about a sample.
+
+The copy runs on the server (demo_api.py) or, on the public page, in the visitor's browser (web/in-browser.js). So
+nothing here may import a package that the browser's Python doesn't have, such as FastAPI or ONNX Runtime.
 """
 
 from __future__ import annotations
 
 import json
 import random
-import secrets
 import threading
-from collections import OrderedDict
 from functools import lru_cache
-from typing import Literal
 
-from fastapi import APIRouter
-from pydantic import BaseModel
 from sqlalchemy.pool import StaticPool
 
 from modelwatch import worker
@@ -28,11 +27,9 @@ from modelwatch.settings import ROOT
 
 STEP = 20
 WARM_UP = 260  # old articles already in the copy when a visitor arrives, so the chart isn't empty
-MAX_COPIES = 40
-SEED = None  # a number gives every visitor the articles in the same order; the tests do that
+SEED = None  # a number puts the articles in the same order every time, as the tests do
+FIRST_SEED = 1  # the public page's first copy uses this, so its opening scene can be drawn before the copy exists
 TOPICS = ["World", "Sports", "Business", "Sci/Tech"]
-
-router = APIRouter(prefix="/demo", tags=["demo"])
 
 
 @lru_cache(maxsize=1)
@@ -67,13 +64,13 @@ MODELS = RecordedModels()
 
 
 class Copy:
-    def __init__(self):
+    def __init__(self, seed: int | None = None):
         self.lock = threading.Lock()
         engine = connect("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
         Base.metadata.create_all(engine)
         self.service = Service(engine, MODELS, review_share=1.0)
         self.service.set_up("classic")
-        rng = random.Random(SEED)
+        rng = random.Random(SEED if seed is None else seed)
         self.waiting = {kind: rng.sample(recording()[kind], len(recording()[kind])) for kind in ("old", "new")}
         self.latest: list[dict] = []
         self.play("old", WARM_UP)
@@ -97,70 +94,19 @@ class Copy:
     def view(self) -> dict:
         return {**self.service.status(), "latest": self.latest, "left": {k: len(v) for k, v in self.waiting.items()}}
 
-    def close(self) -> None:
-        self.service.engine.dispose()
-
-
-copies: OrderedDict[str, Copy] = OrderedDict()
-copies_lock = threading.Lock()
-
-
-def find(copy_id: str) -> Copy:
-    with copies_lock:
-        if copy_id not in copies:
-            raise Problem(404, "This demo was cleared to make room for others. Start again.")
-        copies.move_to_end(copy_id)
-        return copies[copy_id]
-
-
-class Play(BaseModel):
-    news: Literal["old", "new"]
-
-
-@router.post("", status_code=201)
-def start() -> dict:
-    """Make a private copy of the service, already running on old news."""
-    copy, copy_id = Copy(), secrets.token_urlsafe(12)
-    with copies_lock:
-        copies[copy_id] = copy
-        while len(copies) > MAX_COPIES:
-            copies.popitem(last=False)  # the one unused the longest; its memory is freed once nobody is in it
-    return {"id": copy_id, **copy.view()}
-
-
-@router.post("/{copy_id}/play")
-def play(copy_id: str, body: Play) -> dict:
-    """Send the next 20 articles: old ones (2004) or newer ones (2011 to 2026)."""
-    copy = find(copy_id)
-    with copy.lock:
-        copy.play(body.news)
-        return copy.view()
-
-
-@router.post("/{copy_id}/trial")
-def trial(copy_id: str) -> dict:
-    """Try the other model on the last 200 articles and every later one."""
-    copy = find(copy_id)
-    with copy.lock:
-        live = copy.service.status()["live"]["model"]
-        copy.service.start_trial("recent" if live == "classic" else "classic", look_back=200)
-        copy.work()
-        return copy.view()
-
-
-@router.post("/{copy_id}/switch")
-def switch(copy_id: str) -> dict:
-    """Make the model on trial live. Refused until the trial shows it is better."""
-    copy = find(copy_id)
-    with copy.lock:
-        on_trial = copy.service.status()["trial"]
-        copy.service.switch(on_trial["model"] if on_trial else "recent", "won its trial")
-        return copy.view()
-
-
-@router.post("/{copy_id}/rollback")
-def rollback(copy_id: str) -> dict:
-    copy = find(copy_id)
-    with copy.lock:
-        copy.service.roll_back("rolled back by hand")
-        return copy.view()
+    def do(self, action: str, news: str | None = None) -> dict:
+        """What the buttons on the page do. Returns what the page should show next."""
+        with self.lock:
+            now = self.service.status()
+            if action == "play":
+                self.play(news)
+            elif action == "trial":
+                self.service.start_trial("recent" if now["live"]["model"] == "classic" else "classic", look_back=200)
+                self.work()
+            elif action == "switch":
+                self.service.switch(now["trial"]["model"] if now["trial"] else "recent", "won its trial")
+            elif action == "rollback":
+                self.service.roll_back("rolled back by hand")
+            else:
+                raise Problem(404, "Not found")
+            return self.view()

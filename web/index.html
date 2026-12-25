@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Model watch: notices when a model goes out of date</title>
   <meta name="description" content="Send newer articles to a news model trained in 2004, watch the alert go off, and replace the model safely.">
+  <link rel="icon" href="data:,">
   <link rel="preload" href="web/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="web/style.css">
 </head>
@@ -14,15 +15,16 @@
       <strong>Model watch</strong>
       <span class="links">
         <a href="https://github.com/youssefmohammedex-code/model-watch">Code and results</a>
-        <a href="docs">API</a>
+        <a class="server-only" href="docs">API</a>
       </span>
     </nav>
 
     <div class="say" aria-live="polite">
       <h1 id="headline">A news model trained in 2004 is reading the news</h1>
-      <p id="detail">Getting your copy ready. The first visit can take a minute, while the server wakes up.</p>
+      <p id="detail">Getting your copy of the service ready.</p>
     </div>
     <div class="buttons" id="buttons"></div>
+    <p class="note" id="note" role="status" hidden></p>
     <p class="problem" id="problem" role="alert" hidden></p>
 
     <figure id="chart">
@@ -69,14 +71,15 @@
         moves on, and a model never says that it is falling behind. This service saves every answer, compares each
         200 latest articles with ordinary ones, and raises an alert when they stop looking alike. A newer model can then
         answer the same articles unseen, and takes over only once it has shown it is better.</p>
-      <p>This is a private copy of the real service, with its own database. Two things are stand-ins: the models' answers
-        were worked out beforehand, so a small free server can keep up, and a pretend reviewer checks every article. In
-        real use people check a random sample.</p>
+      <p>This is a private copy of the real service, with its own database.
+        <span class="browser-only">It runs inside your browser, and nothing you do here is sent anywhere.</span>
+        Two things are stand-ins: the models' answers were worked out beforehand, and a pretend reviewer checks every
+        article. In real use people check a random sample.</p>
       <p>Newer articles: the headline and first sentence, from <a href="https://en.wikinews.org">Wikinews</a>,
         <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a> or
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Older ones:
         <a href="http://groups.di.unipi.it/~gulli/AG_corpus_of_news_articles.html">AG's corpus of news articles</a>.
-        Running the service yourself? <a href="?own">Open your dashboard</a>.</p>
+        <span class="server-only">Running the service yourself? <a href="?own">Open your dashboard</a>.</span></p>
     </section>
   </main>
   <script src="web/page.js" type="module"></script>

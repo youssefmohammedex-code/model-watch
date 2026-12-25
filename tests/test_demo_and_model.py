@@ -1,9 +1,12 @@
 """The demo as a visitor would play it, and the real models."""
 
+import subprocess
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
-from modelwatch import api, demo, watch
+from modelwatch import api, demo, demo_api, watch
 from modelwatch.__main__ import main
 from modelwatch.models import ModelFolder
 from modelwatch.settings import ROOT, Settings
@@ -14,7 +17,7 @@ def web(monkeypatch):
     monkeypatch.setattr(demo, "SEED", 4)
     with TestClient(api.app, raise_server_exceptions=False) as c:
         yield c
-    demo.copies.clear()
+    demo_api.copies.clear()
 
 
 def test_a_visit_from_start_to_finish(web):
@@ -57,11 +60,18 @@ def test_articles_run_out(web):
 
 
 def test_oldest_copy_makes_room(web, monkeypatch):
-    monkeypatch.setattr(demo, "MAX_COPIES", 2)
+    monkeypatch.setattr(demo_api, "MAX_COPIES", 2)
     first = web.post("/demo").json()["id"]
     web.post("/demo"), web.post("/demo")
-    assert len(demo.copies) == 2
+    assert len(demo_api.copies) == 2
     assert web.post(f"/demo/{first}/play", json={"news": "old"}).status_code == 404
+
+
+def test_demo_needs_only_what_the_browser_has():
+    missing = ["fastapi", "pydantic", "onnxruntime", "tokenizers", "alembic", "prometheus_client", "psycopg"]
+    code = (f"import sys; sys.modules.update(dict.fromkeys({missing}))\n"
+            "from modelwatch.demo import Copy; Copy().do('trial')")
+    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
 
 
 # --- the real models

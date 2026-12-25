@@ -22,7 +22,7 @@ from sqlalchemy import text as sql
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from modelwatch import demo
+from modelwatch import demo_api
 from modelwatch.__main__ import make_service
 from modelwatch.db import ApiKey
 from modelwatch.service import Problem, Service
@@ -31,7 +31,7 @@ from modelwatch.settings import ROOT, Settings
 app = FastAPI(title="Model watch", version="1.0.0",
               description="Sorts news into topics, notices when the news has changed since the model was trained, and "
                           "tries out a replacement before it goes live.")
-app.include_router(demo.router)
+app.include_router(demo_api.router)
 
 REQUESTS = Counter("modelwatch_requests_total", "Requests answered", ["path", "status"])
 SECONDS = Histogram("modelwatch_request_seconds", "Time to answer a request", ["path"])

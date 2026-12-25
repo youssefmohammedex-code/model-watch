@@ -116,3 +116,7 @@ input { width: 100%; }
   .buttons button:not(.plain) { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .field { transition: none; } }
+
+/* The same page is served by the service itself and, without a server, by GitHub Pages. */
+body[data-runs="browser"] .server-only, body:not([data-runs="browser"]) .browser-only { display: none; }
+.note { margin: 1rem var(--edge) 0; }

@@ -1,12 +1,15 @@
 # Model watch: notices when a model goes out of date
 
+[![tests](https://github.com/youssefmohammedex-code/model-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/youssefmohammedex-code/model-watch/actions/workflows/tests.yml)
+[![Live demo](https://img.shields.io/badge/demo-play_it-17203a)](https://youssefmohammedex-code.github.io/model-watch/)
+
 A model keeps answering long after the world it learned from has changed, and it never says so. This service runs a news classifier, raises an alert when the news stops looking like what the model was checked on, and replaces the model only after another one has shown it is better.
 
 The model sorts news into World, Sports, Business and Sci/Tech. It learned from articles written in 2004, in my [CPU text classifier](https://github.com/youssefmohammedex-code/cpu-text-classifier) project. That project builds a model; this one looks after it once it is in use.
 
 ![The demo page after newer articles were sent: the page has turned orange, the headline says The news has changed, and a line on the chart has crossed the alert level](docs/alert.png)
 
-*The demo page. Its color is the state of the service: green is quiet, orange is an alert, yellow is a trial of another model, and blue means that a new model took over.*
+*The [demo page](https://youssefmohammedex-code.github.io/model-watch/). Its color is the state of the service: green is quiet, orange is an alert, yellow is a trial of another model, and blue means that a new model took over.*
 
 - **Notices the change:** after the news switches from 2004 to 2006–2023, the alert goes off after about 100 newer articles.
 - **Tries a replacement without risk:** the other model answers the same articles in the background. Users never see its answers.
@@ -156,6 +159,7 @@ flowchart LR
 - The usage limit per key is counted in the database, so requests that arrive at the same instant can go slightly over it.
 - Someone has to review articles. At the usual one in ten picked for review, the good candidate above would need about 2,200 articles of traffic.
 - In the demo, the models' answers were worked out beforehand and a pretend reviewer checks every article. The checks, alerts, trials and switches are the real code, on a private in-memory database for each visitor.
+- The online demo has no server. The same Python code runs in the visitor's browser with [Pyodide](https://pyodide.org), a download of about 11 MB. On the laptop above it was ready 10 to 14 seconds after the page opened; the page shows its opening scene at once, and clicks wait their turn. The API, the keys and the worker are not part of it.
 
 ## Tests
 
@@ -165,14 +169,14 @@ python -m pytest -q
 ruff check .
 ```
 
-77 tests, set up to run on Windows and Linux in GitHub Actions, with the 54 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models.
+78 tests, run on Windows and Linux in GitHub Actions, with the 54 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models. The online demo has [its own tests](web/test_page.py), a visit in the engines of Chrome, Firefox and Safari, and is published only when everything passes.
 
 To repeat the measurements: `python -m eval.alerts`, `python -m eval.trials` and `python -m eval.speed`. They need no other data, because the models' answers are saved in [eval/scores](eval/scores). `--tune` runs the first two on the tuning articles.
 
 | Folder | What's in it |
 |---|---|
 | [modelwatch/](modelwatch) | the service: API, worker, database, statistics and demo |
-| [web/](web) | the demo page and the dashboard |
+| [web/](web) | the demo page, the dashboard, and the build of the online demo |
 | [eval/](eval), [results/](results) | the measurements and their results |
 | [models/](models) | the two models |
 | [migrations/](migrations) | the steps that create the database |

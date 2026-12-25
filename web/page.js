@@ -1,6 +1,7 @@
 // The front page: the demo, or with ?own the dashboard of a running service. Both show the same status.
 const $ = (id) => document.getElementById(id);
 const own = new URLSearchParams(location.search).has("own");
+const inBrowser = document.body.dataset.runs === "browser"; // the public page has no server: see in-browser.js
 const PACE = 350; // ms between batches while playing
 const LIMIT_ROOM = 1.5; // the chart is at least this many times as high as the alert line
 
@@ -33,6 +34,39 @@ async function call(method, path, body) {
     throw Object.assign(new Error(detail), { status: reply.status });
   }
   return data;
+}
+
+let thread = null;
+const waiting = new Map();
+
+function openThread() {
+  thread = new Worker(new URL("in-browser.js", import.meta.url), { type: "module" });
+  const fail = () => {
+    thread?.terminate();
+    thread = null; // the next try starts from scratch
+    for (const { no } of waiting.values()) {
+      no(new Error("Your browser couldn't start or run the demo. Check your connection, or try a newer browser."));
+    }
+    waiting.clear();
+  };
+  thread.onerror = fail;
+  thread.onmessage = ({ data }) => {
+    if (data.failed) return fail();
+    const { yes, no } = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.reply.problem) no(new Error(data.reply.problem));
+    else yes(data.reply);
+  };
+}
+
+let asked = 0;
+function demo(action, news = null) {
+  if (!inBrowser) return call("POST", action === "start" ? "demo" : `demo/${copy}/${action}`, news && { news });
+  if (!thread) openThread();
+  return new Promise((yes, no) => {
+    waiting.set(++asked, { yes, no });
+    thread.postMessage({ id: asked, action, news });
+  });
 }
 
 function complain(error) {
@@ -231,14 +265,42 @@ async function begin() {
   newSince = null;
   complain(null);
   try {
-    state = await call("POST", "demo");
+    if (inBrowser) return await beginInBrowser();
+    state = await demo("start");
     copy = state.id;
     show();
   } catch (error) {
-    complain(error);
-    $("detail").textContent = "The demo couldn't start.";
-    $("buttons").replaceChildren(el("button", { textContent: "Try again", className: "main", onclick: begin }));
+    giveUp(error);
   }
+}
+
+// Starting Python takes a while. The first copy always opens on the same scene, so show that at once: whatever the
+// visitor clicks meanwhile waits until the copy is there.
+async function beginInBrowser() {
+  const mine = copy = {}, first = !thread;
+  const started = demo("start");
+  const opening = first && await fetch("web/start.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  $("note").textContent = first ? "The service is still starting in your browser. That can take half a minute." : "Starting over.";
+  $("note").hidden = false;
+  if (opening && mine === copy) {
+    state = opening;
+    show();
+  }
+  const fresh = await started;
+  if (mine !== copy) return;
+  $("note").hidden = true;
+  if (!opening) {
+    state = fresh;
+    show();
+  }
+}
+
+function giveUp(error) {
+  playing = null;
+  $("note").hidden = true;
+  complain(error);
+  $("detail").textContent = "The demo couldn't start.";
+  $("buttons").replaceChildren(el("button", { textContent: "Try again", className: "main", onclick: begin }));
 }
 
 async function toggle(kind) {
@@ -250,7 +312,7 @@ async function toggle(kind) {
     const mine = copy, before = scene().headline;
     try {
       if (playing === "new") newSince ??= state.live.articles + 1;
-      const next = await call("POST", `demo/${mine}/play`, { news: playing });
+      const next = await demo("play", playing);
       if (mine !== copy) return;
       const moment = (s) => `${s.alerts.filter((a) => !a.closed_at).length} ${s.trial?.verdict}`;
       const changed = moment(next) !== moment(state);
@@ -259,6 +321,8 @@ async function toggle(kind) {
       complain(null);
       show();
     } catch (error) {
+      if (mine !== copy) return;
+      if (inBrowser && !thread) return giveUp(error);
       playing = null;
       complain(error);
       show();
@@ -273,9 +337,13 @@ async function act(what) {
   playing = null;
   show();
   try {
-    state = await call("POST", `demo/${copy}/${what}`);
+    state = await demo(what);
     complain(null);
   } catch (error) {
+    if (inBrowser && !thread) {
+      busy = false;
+      return giveUp(error);
+    }
     complain(error);
   }
   busy = false;

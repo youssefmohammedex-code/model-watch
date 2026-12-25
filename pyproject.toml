@@ -1,0 +1,16 @@
+[project]
+name = "model-watch"
+version = "1.0.0"
+description = "Serves a text classifier, notices when the news has changed since it was trained, and replaces it safely"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "E501", "F", "W", "I", "B", "UP"]

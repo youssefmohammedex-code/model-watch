@@ -147,6 +147,21 @@ def held_out(streams: int) -> dict:
     for name, make in cases.items():
         results[name] = run(make)
         print(f"{name:26} {results[name]}", flush=True)
+    # The news changes partway: 600 old articles, then only newer ones. How many newer ones until the alert?
+    delays, early = [], 0
+    for _ in range(streams):
+        old, new = d["old_test"], d["new_test"]
+        stream = np.concatenate([old["familiarity"][balanced(rng, old["true"], 600)],
+                                 new["familiarity"][balanced(rng, new["true"], 1000)]])
+        at = first_alert(familiarity_gaps(ref["familiarity"], stream, w, every), watch.NEWS_LIMIT, w, every)
+        if at <= 600:
+            early += 1
+        else:
+            delays.append(at - 600)
+    results["change after 600"] = {"alert_before_the_change": early / streams, "median_newer": int(np.median(delays)),
+                                   "p90_newer": int(np.quantile(delays, .9, method="higher")),
+                                   "max_newer": None if np.isinf(max(delays)) else int(max(delays))}
+    print("change after 600", results["change after 600"])
     print(results["accuracy"])
     return results
 
@@ -159,7 +174,7 @@ def main() -> None:
     if args.tune:
         return tune(args.streams)
     path = HERE.parent / "results" / "alerts.json"
-    path.write_text(json.dumps(held_out(args.streams), indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(held_out(args.streams), indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

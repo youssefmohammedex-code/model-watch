@@ -110,7 +110,8 @@ def main() -> None:
         print("equal models,", rule_name, equal[rule_name], flush=True)
     out["equal models"] = equal
     if not args.tune:
-        (HERE.parent / "results" / "trials.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+        path = HERE.parent / "results" / "trials.json"
+        path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

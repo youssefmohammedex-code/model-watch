@@ -24,6 +24,7 @@ services:
       db: {condition: service_healthy}
 
   worker:
+    build: .
     image: model-watch
     command: python -m modelwatch worker
     environment: *settings

@@ -106,7 +106,7 @@ def main() -> None:
            for name, ms in results.items()}
     for name, row in out.items():
         print(f"{name:26} {row}")
-    (ROOT / "results" / "speed.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    (ROOT / "results" / "speed.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

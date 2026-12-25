@@ -82,5 +82,11 @@
       "median_articles": 200,
       "p90_articles": 300
     }
+  },
+  "change after 600": {
+    "alert_before_the_change": 0.021,
+    "median_newer": 100,
+    "p90_newer": 125,
+    "max_newer": 200
   }
 }

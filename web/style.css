@@ -72,10 +72,14 @@ figcaption { padding: 0 var(--edge); font-weight: 600; }
 svg { display: block; width: 100%; height: clamp(170px, 26vh, 260px); overflow: visible; }
 svg text { font: 500 14px "Archivo", sans-serif; fill: var(--ink); }
 .trace { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.trace.long { stroke-width: 1.25; }
+.key { margin-left: 1rem; font-weight: 400; white-space: nowrap; }
+.key i { display: inline-block; width: 1.6rem; margin-right: .3rem; border-top: 2.5px solid; vertical-align: middle; }
+.key.thin i { border-top-width: 1.25px; }
 .limit { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 7 6; }
 .mark { stroke: var(--ink); stroke-width: 1; opacity: .55; }
 .over { fill: var(--ink); }
-.tip { position: absolute; top: 0; padding: .35rem .6rem; color: #fff; background: var(--ink); font-size: .9rem; pointer-events: none; white-space: nowrap; }
+.tip { position: absolute; top: 0; padding: .35rem .6rem; color: #fff; background: var(--ink); font-size: .9rem; pointer-events: none; white-space: pre; }
 details { padding: .3rem var(--edge) 0; }
 summary { cursor: pointer; width: fit-content; }
 .scroll { max-height: 15rem; overflow: auto; margin-top: .5rem; }
@@ -114,6 +118,7 @@ input { width: 100%; }
 @media (max-width: 760px) {
   .two { grid-template-columns: 1fr; }
   .buttons button:not(.plain) { flex: 1 1 100%; }
+  .key { display: block; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .field { transition: none; } }
 

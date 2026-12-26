@@ -28,11 +28,12 @@
     <p class="problem" id="problem" role="alert" hidden></p>
 
     <figure id="chart">
-      <figcaption>How different the last 200 articles look from the ones the model was checked on</figcaption>
+      <figcaption>How different the news looks from the articles the model was checked on
+        <span class="key"><i></i> the last 200 articles</span> <span class="key thin"><i></i> the last 2,000, or all so far</span></figcaption>
       <div class="plot"><svg id="plot" role="img" aria-label="Line chart, with the same numbers in the table below"></svg>
         <div class="tip" id="tip" hidden></div></div>
       <details><summary>The numbers as a table</summary><div class="scroll"><table>
-        <thead><tr><th>Up to article</th><th>Difference in the articles</th><th>Difference in the mix of topics</th></tr></thead>
+        <thead><tr><th>Up to article</th><th>Difference, last 200</th><th>Difference, last 2,000</th><th>Difference in the mix of topics</th></tr></thead>
         <tbody id="numbers"></tbody></table></div></details>
     </figure>
   </header>
@@ -68,8 +69,8 @@
     <section id="about">
       <h2>What you are looking at</h2>
       <p>A model that sorts news into World, Sports, Business and Sci/Tech learned from articles written in 2004. News
-        moves on, and a model never says that it is falling behind. This service saves every answer, compares each
-        200 latest articles with ordinary ones, and raises an alert when they stop looking alike. A newer model can then
+        moves on, and a model never says that it is falling behind. This service saves every answer, compares the
+        latest articles with ordinary ones on the same topic, and raises an alert when they stop looking alike. A newer model can then
         answer the same articles unseen, and takes over only once it has shown it is better.</p>
       <p>This is a private copy of the real service, with its own database.
         <span class="browser-only">It runs inside your browser, and nothing you do here is sent anywhere.</span>

@@ -120,7 +120,7 @@ function scene() {
   }
   if (newSince) {
     return { mood: "calm", headline: "Newer articles are coming in", buttons: [newer, older],
-      detail: "Each check looks at the last 200 articles, so the line climbs as newer ones take the place of those from 2004." };
+      detail: "Each check looks at the last 200 articles and at a longer stretch. Both lines climb as newer ones come in." };
   }
   return { mood: "calm", headline: "A news model trained in 2004 is reading the news", buttons: [newer, older],
     detail: "So far the articles are from 2004 too, and all is quiet. Send it newer ones, from 2011 to 2026, and watch the line." };
@@ -151,7 +151,10 @@ function draw() {
   const width = svg.clientWidth, height = svg.clientHeight, floor = height - 26;
   const edge = parseFloat(getComputedStyle(document.querySelector("main")).paddingLeft);
   const first = checks[0]?.article ?? 0, last = Math.max(checks.at(-1)?.article ?? 0, first + 400);
-  const top = Math.max(limits.news * LIMIT_ROOM, ...checks.map((c) => c.news)) * 1.08;
+  // Both looks have a limit of their own, so each is drawn as a share of it: they cross the same line.
+  const looks = { news: "trace", news_long: "trace long" };
+  const share = (c, look) => (c[look] ?? 0) / limits[look];
+  const top = Math.max(LIMIT_ROOM, ...checks.flatMap((c) => Object.keys(looks).map((look) => share(c, look)))) * 1.08;
   const x = (a) => edge + ((a - first) / (last - first)) * (width - 2 * edge);
   const y = (v) => floor - (v / top) * (floor - 18);
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
@@ -161,8 +164,8 @@ function draw() {
     if (text) node.textContent = text;
     return node;
   };
-  const parts = [shape("line", { class: "limit", x1: 0, x2: width, y1: y(limits.news), y2: y(limits.news) }),
-    shape("text", { x: width - edge, y: y(limits.news) - 8, "text-anchor": "end" }, "Alert above this line")];
+  const parts = [shape("line", { class: "limit", x1: 0, x2: width, y1: y(1), y2: y(1) }),
+    shape("text", { x: width - edge, y: y(1) - 8, "text-anchor": "end" }, "Alert above this line")];
   const notes = [];
   if (!own && newSince && newSince >= first) notes.push([newSince, "Newer articles start"]);
   const switched = checks.find((c, i) => i && c.deployment !== checks[i - 1].deployment);
@@ -175,10 +178,12 @@ function draw() {
   });
   for (const id of new Set(checks.map((c) => c.deployment))) { // a new model starts a new line: it has its own "ordinary"
     const line = checks.filter((c) => c.deployment === id);
-    parts.push(shape("polyline", { class: "trace", points: line.map((c) => `${x(c.article)},${y(c.news)}`).join(" ") }));
+    for (const [look, style] of Object.entries(looks)) {
+      parts.push(shape("polyline", { class: style, points: line.map((c) => `${x(c.article)},${y(share(c, look))}`).join(" ") }));
+    }
   }
   for (const a of state.alerts.filter((a) => a.kind === "news" && a.article >= first)) {
-    parts.push(shape("circle", { class: "over", r: 7, cx: x(a.article), cy: y(a.value) }));
+    parts.push(shape("circle", { class: "over", r: 7, cx: x(a.article), cy: y(a.value / a.limit) }));
   }
   svg.replaceChildren(...parts);
   svg.onpointermove = (event) => {
@@ -186,12 +191,14 @@ function draw() {
     const at = event.clientX - svg.getBoundingClientRect().left;
     const near = checks.reduce((a, b) => (Math.abs(x(b.article) - at) < Math.abs(x(a.article) - at) ? b : a));
     $("tip").hidden = false;
-    $("tip").textContent = `Article ${near.article}: ${near.news.toFixed(2)}, alert at ${limits.news}`;
+    $("tip").textContent = `Article ${near.article}\nLast 200: ${near.news.toFixed(2)}, alert at ${limits.news}\n`
+      + `Last 2,000: ${(near.news_long ?? 0).toFixed(2)}, alert at ${limits.news_long}`;
     $("tip").style.left = `${Math.min(Math.max(x(near.article) - 90, 8), width - $("tip").offsetWidth - 8)}px`;
   };
   svg.onpointerleave = () => { $("tip").hidden = true; };
   $("numbers").replaceChildren(...checks.toReversed().map((c) => el("tr", {}, el("td", { textContent: c.article }),
-    el("td", { textContent: c.news.toFixed(2) }), el("td", { textContent: c.topics.toFixed(1) }))));
+    el("td", { textContent: c.news.toFixed(2) }),
+    el("td", { textContent: c.news_long?.toFixed(2) ?? "" }), el("td", { textContent: c.topics.toFixed(1) }))));
 }
 
 // --- the rest of the page

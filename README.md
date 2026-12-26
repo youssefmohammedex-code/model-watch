@@ -7,11 +7,11 @@ A model keeps answering long after the world it learned from has changed, and it
 
 The model sorts news into World, Sports, Business and Sci/Tech. It learned from articles written in 2004, in my [CPU text classifier](https://github.com/youssefmohammedex-code/cpu-text-classifier) project. That project builds a model; this one looks after it once it is in use.
 
-![The demo page after newer articles were sent: the page has turned orange, the headline says The news has changed, and a line on the chart has crossed the alert level](docs/alert.png)
+![The demo page after newer articles were sent: the page has turned orange, the headline says The news has changed, and the lines on the chart have crossed the alert level](docs/alert.png)
 
 *The [demo page](https://youssefmohammedex-code.github.io/model-watch/). Its color is the state of the service: green is quiet, orange is an alert, yellow is a trial of another model, and blue means that a new model took over.*
 
-- **Notices the change:** after the news switches from 2004 to 2006–2023, the alert goes off after about 100 newer articles.
+- **Notices the change:** after the news switches from 2004 to 2006–2023, the alert goes off after about 100 newer articles. Slow changes add up until they show.
 - **Tries a replacement without risk:** the other model answers the same articles in the background. Users never see its answers.
 - **Asks for proof:** a model is called better only when the evidence is 20 to 1, however often someone looks at the score.
 - **Switches and goes back in one request,** while traffic keeps coming.
@@ -19,23 +19,29 @@ The model sorts news into World, Sports, Business and Sci/Tech. It learned from 
 
 ## Results
 
-Everything here was measured on articles kept away from tuning. The settings were [committed](https://github.com/youssefmohammedex-code/model-watch/commits/main) before the first held-out run.
+Everything here was measured on articles kept away from tuning.
 
 ### Does the alert go off when it should?
 
-The live model gets 92.2% right on articles from 2004 and 87.8% on newer ones. Each row is 1,000 simulated streams of 2,000 articles, checked every 25 articles.
+The live model gets 92.1% right on articles from 2004 and 87.8% on newer ones. Each row is 1,000 simulated streams of 2,000 articles, checked every 25 articles. "Before" is the first version of the alert on the same streams.
 
-| What arrives | Streams with an alert | Articles until the alert (median) |
-|---|---|---|
-| Only newer articles, after 600 old ones | all | **100** newer ones (at most 200) |
-| Half of the articles are newer | 100% | 200, the first possible check |
-| A quarter are newer | 91% | 675 |
-| A tenth are newer | 28% | |
-| **Only old articles: false alarms** | **4.9%** | |
+| What arrives | Streams with an alert | Before | Articles until the alert (median) | Before |
+|---|---|---|---|---|
+| Only newer articles, after 600 old ones | all | all | **100** newer ones (at most 175) | 100 |
+| Half of the articles are newer | 100% | 100% | 200, the first possible check | 200 |
+| A quarter are newer | 100% | 94% | **325** | 575 |
+| A tenth are newer | **59%** | 32% | 1,650 | |
+| **Only old articles: false alarms** | **1.7%** | 7.6% | | |
+| Only old articles, twice as much sports | **1.6%** | 29% | | |
 
-- **False alarms are twice as common as I aimed for.** I set the limit so that 2.5% of streams would raise one, and on held-out articles it was 4.9%. I left the limit alone: changing it after seeing the result would make the result meaningless.
-- **Slow changes are caught late.** When a tenth of the articles are newer, most streams of 2,000 end without an alert.
-- **A second alert watches the mix of topics.** It noticed every stream in which sports news doubled. A quarter of those streams also set off the first alert, although the news itself was just as old, so the two can't always be told apart.
+The first version looked only at the last 200 articles, so it missed slow changes. Two things made the difference:
+
+- **A second, longer look.** Small differences add up over the last 2,000 articles. When a tenth of the articles are newer, 97% of streams have an alert within 6,000 articles.
+- **Comparing within a topic.** Sports news always reads as more familiar to this model than business news, so a busy sports week looked like a change of news. Now each article is compared only with ordinary ones on its own topic. A change in the mix of topics has its own alert, which noticed every stream with twice as much sports.
+
+**It took three tries.** Before each held-out run I [committed](https://github.com/youssefmohammedex-code/model-watch/commits/main) what the new version had to achieve. The first two found far more changes but failed on false alarms: 8.4%, where I allowed 6.3%, and then 14.1%, where I allowed 4.9%. The limits were not the problem. The 2,000 ordinary articles that everything is compared with were an unlucky sample, and so were the next 10,000. Over a long look even a small tilt adds up. The third version compares with 50,000 articles, keeps the same limits, and was tested on 47,842 articles from 2004 that neither the live model nor any alert setting had seen. The newer articles in the test are the same in all three runs.
+
+- **A very slow change can still be missed.** With a tenth newer articles, 41% of streams of 2,000 end without an alert.
 - **An alert means "different", not "wrong".** It needs no correct answers, which is why it is fast. How many answers are right comes from people reviewing a random sample.
 
 The newer articles come from Wikinews, and the old ones from AG News. The two differ in style as well as age, so this shows that the service notices different news, not age alone.
@@ -76,6 +82,8 @@ One article per request, on a laptop CPU (AMD Ryzen 7 4750U) with nothing else r
 Shorter runs on the same laptop gave medians up to a third higher, so read these as rough sizes.
 
 **A busy laptop misleads.** I first measured while another program was using half of the processor. Every time was more than twice as long, and two changes I had made for speed looked like big wins. Measured again on the quiet laptop, one saves half a millisecond per request and the other doesn't lower the median at all.
+
+The table is from before the longer look was added. Measured again with it, on a slightly busier laptop, the service adds 8.3 ms to the model's own time, against 8.1 ms in the table: the checks run in the worker, not in the request.
 
 ## Run it
 
@@ -139,22 +147,23 @@ flowchart LR
     U[Your app] -- articles --> A[API]
     A -- answers of the live model --> U
     A -- saves every answer --> D[(Database)]
-    W[Worker] -- "checks the last 200 articles" --> D
+    W[Worker] -- "checks the latest articles" --> D
     W -- "answers of the model on trial" --> D
     R[Reviewer] -- "right topics for a random sample" --> A
 ```
 
-1. **The number being watched** is how close an article comes to the kinds of articles the model saw in training, measured inside the model. Every 25 articles, the last 200 are compared with 2,000 ordinary ones (a two-sample Kolmogorov–Smirnov test). On tuning articles this noticed a change sooner than watching the model's confidence.
+1. **The number being watched** is how close an article comes to the kinds of articles the model saw in training, measured inside the model. Each article gets a place among ordinary ones of its topic, from least to most familiar. Every 25 articles there are two looks ([watch.py](modelwatch/watch.py)): are the places of the last 200 spread as usual (a two-sample Kolmogorov–Smirnov test), and is the average place of the last 2,000 too low? On tuning articles, familiarity noticed a change sooner than the model's confidence did.
 2. **The database is the only thing the parts share.** Each request looks up which model is live, so several API processes switch together. The worker looks for what is missing instead of keeping a list of jobs, so it can be stopped at any time and catches up later.
 3. **After a switch, the comparison starts afresh.** The new model is watched against the articles it won on. Otherwise the alert it was meant to answer would go straight off again.
 
-   ![The demo page in blue: The newer model is live. On the chart, the old model's line climbs over the alert level, and the new model's line starts below it and stays there](docs/live.png)
+   ![The demo page in blue: The newer model is live. On the chart, the old model's two lines climb over the alert level, and the new model's lines start below it and stay there](docs/live.png)
 
 4. **If the database is down, the service refuses to answer.** An article that isn't saved can't be watched.
 5. **Texts are removed after 30 days** (`KEEP_TEXT_DAYS`), and keys are stored only as fingerprints.
 
 ### Limits
 
+- After a switch, or when the latest articles are accepted as the new normal, there are only 200 to 2,000 articles to compare with. Small changes then take longer to notice.
 - The alert knows only what its reference articles look like. It can't say whether a change makes the answers worse.
 - The usage limit per key is counted in the database, so requests that arrive at the same instant can go slightly over it.
 - Someone has to review articles. At the usual one in ten picked for review, the good candidate above would need about 2,200 articles of traffic.
@@ -169,7 +178,7 @@ python -m pytest -q
 ruff check .
 ```
 
-78 tests, run on Windows and Linux in GitHub Actions, with the 54 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models. The online demo has [its own tests](web/test_page.py), a visit in the engines of Chrome, Firefox and Safari, and is published only when everything passes.
+85 tests, run on Windows and Linux in GitHub Actions, with the 58 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models. The online demo has [its own tests](web/test_page.py), a visit in the engines of Chrome, Firefox and Safari, and is published only when everything passes.
 
 To repeat the measurements: `python -m eval.alerts`, `python -m eval.trials` and `python -m eval.speed`. They need no other data, because the models' answers are saved in [eval/scores](eval/scores). `--tune` runs the first two on the tuning articles.
 

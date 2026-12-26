@@ -1,4 +1,5 @@
 import threading
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -93,6 +94,19 @@ def test_a_model_from_before_the_long_look_is_still_watched(service):
     send(service, articles(300) + ["Sports 0.85 x"] * 200)
     work(service)
     assert sorted(open_alerts(service)) == ["news", "topics"]
+
+
+def test_the_share_of_right_answers_is_estimated_without_reviews(service, monkeypatch):
+    send(service, articles(199))
+    assert service.status()["live"]["probably_right"] is None  # too few
+    send(service, articles(1))
+    ordinary = service.status()["live"]["probably_right"]
+    send(service, articles(200, familiarity=0.85))
+    status = service.status()["live"]
+    assert status["probably_right"] < ordinary - 0.2 and status["reviewed"] == 0 and status["usually_right"] == 0.92
+    without = replace(service.models.reference("classic"), right=None, usually_right=None)
+    monkeypatch.setattr(service.models, "reference", lambda name: without)
+    assert service.status()["live"]["probably_right"] is None
 
 
 def test_too_few_articles_to_check(service):

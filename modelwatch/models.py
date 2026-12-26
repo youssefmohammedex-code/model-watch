@@ -19,6 +19,8 @@ class Reference:
     topics: list[int]
     source: str
     labels: list[int] | None = None  # the topic of each article, as a number. None: from before these were kept
+    right: list[float] | None = None  # the weights of stats.chance_right for this model
+    usually_right: float | None = None  # the share of right answers on these articles
 
 
 class Model(Protocol):
@@ -37,6 +39,7 @@ class ModelFolder:
     def __init__(self, folder: Path, threads: int | None = None):
         self.folder, self.threads = folder, threads
         self.loaded: dict[str, Classifier] = {}
+        self.references: dict[str, Reference] = {}
         self.lock = threading.Lock()
 
     def names(self) -> list[str]:
@@ -50,4 +53,7 @@ class ModelFolder:
         return self.loaded[name]
 
     def reference(self, name: str) -> Reference:
-        return Reference(**json.loads((self.folder / name / "reference.json").read_text(encoding="utf-8")))
+        if name not in self.references:
+            text = (self.folder / name / "reference.json").read_text(encoding="utf-8")
+            self.references[name] = Reference(**json.loads(text))
+        return self.references[name]

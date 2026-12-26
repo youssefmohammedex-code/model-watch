@@ -5,8 +5,18 @@ import numpy as np
 import pytest
 
 from eval.alerts import readings
+from eval.right import learn
 from modelwatch import watch
-from modelwatch.stats import distribution_gap, drop, log_evidence, places, share_right, topic_gap, verdict
+from modelwatch.stats import (
+    chance_right,
+    distribution_gap,
+    drop,
+    log_evidence,
+    places,
+    share_right,
+    topic_gap,
+    verdict,
+)
 
 
 def test_distribution_gap_known_values():
@@ -46,6 +56,15 @@ def test_the_measurements_use_what_the_service_does():
         latest = slice(max(0, end - watch.LONG_WINDOW), end)
         for r in watch.read(ref["familiarity"], ref["predicted"], s["familiarity"][latest], s["predicted"][latest]):
             assert fast[r.kind][check] == pytest.approx(r.value, abs=1e-3)
+
+
+def test_the_chance_of_being_right_is_learned_back():
+    rng = np.random.default_rng(0)
+    confidence, placed = rng.random((2, 100_000))
+    true = [0.5, 0.8, 0.3]
+    right = rng.random(100_000) < chance_right(true, confidence, placed)
+    assert learn(confidence, placed, right) == pytest.approx(true, abs=0.05)
+    assert chance_right([0, 1, 0], np.array([0.7, 1.0]), np.array([0.5, 0.0])) == pytest.approx([0.7, 0.9999])
 
 
 def test_topic_gap():

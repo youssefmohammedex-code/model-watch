@@ -11,6 +11,7 @@ import random
 import secrets
 from datetime import timedelta
 
+import numpy as np
 from sqlalchemy import Engine, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from modelwatch import watch
 from modelwatch.db import Alert, ApiKey, Check, Correction, Deployment, Prediction, Trial, TrialAnswer, now
 from modelwatch.models import Models, Reference
-from modelwatch.stats import CERTAINTY, counts, log_evidence, share_right, verdict
+from modelwatch.stats import CERTAINTY, chance_right, counts, log_evidence, places, share_right, verdict
 
 REFERENCE_SIZE = 2_000
 CHART_POINTS = 200
@@ -284,6 +285,20 @@ class Service:
 
     # --- the overview
 
+    def probably_right(self, db: Session, live: Deployment) -> float | None:
+        """The share of the latest answers that are probably right, before anyone has reviewed them. None for a model
+        without the weights for it, or with too few articles."""
+        known = self.models.reference(live.model)
+        rows = db.execute(select(Prediction.confidence, Prediction.familiarity, Prediction.label)
+                          .where(Prediction.deployment_id == live.id)
+                          .order_by(Prediction.id.desc()).limit(watch.WINDOW)).all()
+        if known.right is None or len(rows) < watch.WINDOW:
+            return None
+        labels = self.models.get(live.model).labels
+        placed = places(np.array(known.familiarity), np.array(known.labels), np.array([r[1] for r in rows]),
+                        np.array([labels.index(r[2]) for r in rows]))
+        return round(float(chance_right(known.right, np.array([r[0] for r in rows]), placed).mean()), 3)
+
     def status(self) -> dict:
         with self.session() as db:
             live, trial = self.live(db), self.running_trial(db)
@@ -304,6 +319,8 @@ class Service:
             return {
                 "live": {"model": live.model, "since": live.started_at, "articles": total, "reviewed": reviewed,
                          "right": right, "right_range": [round(x, 3) for x in range_] if range_ else None,
+                         "probably_right": self.probably_right(db, live),
+                         "usually_right": self.models.reference(live.model).usually_right,
                          "reported_wrong": reported, "compared_with": live.reference_from},
                 "alerts": [{"id": a.id, "kind": a.kind, "model": models.get(a.deployment_id), "value": a.value,
                             "limit": a.limit, "article": a.prediction_id, "opened_at": a.opened_at,

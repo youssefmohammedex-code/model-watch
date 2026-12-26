@@ -18,8 +18,10 @@ import numpy as np
 import pandas as pd
 
 from eval.alerts import thin
+from eval.right import learn
 from eval.score import LABELS, articles, unused
 from modelwatch.classifier import Classifier
+from modelwatch.stats import places
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,6 +33,7 @@ def main() -> None:
     train, full, test = (pd.read_parquet(source / "data" / f"{n}.parquet") for n in ("train", "train_full", "test"))
     parts = unused(train, full)
     ordinary = parts["spare"].text.tolist() + parts["more"].text.tolist()
+    topics = np.array(parts["spare"].label.tolist() + parts["more"].label.tolist())
     old = test.drop_duplicates("text").sample(600, random_state=0)
     demo = {"old": [{"text": t, "topic": LABELS[y]} for t, y in zip(old.text, old.label, strict=True)], "new": []}
     for name in ("eval/recent_news.jsonl", "eval/headlines.jsonl"):
@@ -42,11 +45,14 @@ def main() -> None:
         model = Classifier(ROOT / "models" / name)
         answers = model.classify(ordinary)
         labels = np.array([LABELS.index(a.label) for a in answers])
-        keep = np.sort(thin(np.array([a.familiarity for a in answers]), labels))
+        familiarity, right = np.array([a.familiarity for a in answers]), labels == topics
+        keep = np.sort(thin(familiarity, labels))
+        weights = learn(np.array([a.confidence for a in answers]),
+                        places(familiarity[keep], labels[keep], familiarity, labels), right)
         answers, labels = [answers[i] for i in keep], labels[keep].tolist()
         reference = {"familiarity": [round(a.familiarity, 4) for a in answers],
                      "topics": np.bincount(labels, minlength=4).tolist(), "source": "50,000 articles from 2004",
-                     "labels": labels}
+                     "labels": labels, "right": weights, "usually_right": round(float(right.mean()), 4)}
         path = ROOT / "models" / name / "reference.json"
         path.write_text(json.dumps(reference) + "\n", encoding="utf-8", newline="\n")
         demo["references"][name] = reference

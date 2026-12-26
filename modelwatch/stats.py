@@ -45,6 +45,18 @@ def drop(placed: np.ndarray, reference_size: int) -> float:
     return max(0.0, float((0.5 - placed.mean()) * np.sqrt(12 * n * reference_size / (n + reference_size))))
 
 
+def log_odds(share: np.ndarray) -> np.ndarray:
+    share = np.clip(share, 1e-4, 1 - 1e-4)
+    return np.log(share / (1 - share))
+
+
+def chance_right(weights: list[float], confidence: np.ndarray, placed: np.ndarray) -> np.ndarray:
+    """The chance that each answer is right, from the model's confidence and the article's place among ordinary ones.
+    The weights were learned on articles whose right topic is known (eval/right.py)."""
+    start, of_confidence, of_place = weights
+    return 1 / (1 + np.exp(-(start + of_confidence * log_odds(confidence) + of_place * log_odds(placed))))
+
+
 def topic_gap(reference: np.ndarray, window: np.ndarray) -> float:
     """How differently two samples are divided between topics (the two-sample chi-square statistic). Takes counts."""
     reference, window = np.asarray(reference, float), np.asarray(window, float)

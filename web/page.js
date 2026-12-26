@@ -14,6 +14,7 @@ let busy = false;
 const names = { classic: "the 2004 model", recent: "the newer model" };
 const nameOf = (model) => (own ? model : names[model] ?? model);
 const start = (text) => text[0].toUpperCase() + text.slice(1);
+const whole = (share) => `${Math.round(share * 100)}%`;
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 function el(tag, props = {}, ...children) {
@@ -103,9 +104,12 @@ function scene() {
   if (alert) {
     const after = !own && newSince && alert.article >= newSince
       ? `The alert went off after ${count(alert.article - newSince + 1, "newer article")}. ` : "";
+    const { probably_right: now, usually_right: usual } = live;
+    const worse = now && usual && now < usual - 0.01
+      ? `Probably ${whole(now)} of its latest answers are right, against ${whole(usual)} usually.` : "Its answers may be getting worse.";
     return { mood: "alarm", headline: alert.kind === "news" ? "The news has changed" : "The mix of topics has changed",
       detail: alert.kind === "news"
-        ? `${after}The latest ones no longer look like those ${nameOf(live.model)} was checked on, so its answers may be getting worse.`
+        ? `${after}The latest ones no longer look like those ${nameOf(live.model)} was checked on. ${worse}`
         : `${after}The model is sorting articles into different topics than usual. That can be a busy week for one topic, `
           + "or a model going wrong.",
       buttons: own || live.model === "recent" ? [] : [{ text: "Try out a newer model", act: "trial" }, { ...newer }] };
@@ -226,6 +230,10 @@ function showScore() {
     const range = live.right_range;
     box.append(card(nameOf(live.model), live.right, live.reviewed, ", live"));
     if (range) box.append(el("p", { textContent: `Judging by these, its true share is between ${Math.round(range[0] * 100)}% and ${Math.round(range[1] * 100)}%.` }));
+    if (live.probably_right) {
+      box.append(el("p", { textContent: `Before any review: probably ${whole(live.probably_right)} of the last ${state.limits.window} answers are right, `
+        + `judging by how sure the model is and how familiar the articles are.${live.usually_right ? ` Usually it is ${whole(live.usually_right)}.` : ""}` }));
+    }
     if (own) box.append(el("p", { textContent: `${count(live.articles, "article")} answered. Users reported ${count(live.reported_wrong, "wrong answer")}.` }));
   }
 }

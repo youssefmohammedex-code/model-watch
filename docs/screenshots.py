@@ -21,7 +21,8 @@ with sync_playwright() as p:
     page.screenshot(path=HERE / "alert.png")
     page.click("[data-id=trial]")
     page.wait_for_selector("body[data-mood=trial]")
-    page.click("[data-id=new]")
+    if not page.is_visible("[data-id=switch]"):  # sometimes the earlier articles are proof enough
+        page.click("[data-id=new]")
     page.wait_for_selector("[data-id=switch]", timeout=60_000)
     page.click("[data-id=switch]")
     page.wait_for_selector("body[data-mood=renewed]")

@@ -12,6 +12,7 @@ The model sorts news into World, Sports, Business and Sci/Tech. It learned from 
 *The [demo page](https://youssefmohammedex-code.github.io/model-watch/). Its color is the state of the service: green is quiet, orange is an alert, yellow is a trial of another model, and blue means that a new model took over.*
 
 - **Notices the change:** after the news switches from 2004 to 2006–2023, the alert goes off after about 100 newer articles. Slow changes add up until they show.
+- **Says how bad it is:** it estimates how many answers are still right before anyone has reviewed one, typically within about 2 points.
 - **Tries a replacement without risk:** the other model answers the same articles in the background. Users never see its answers.
 - **Asks for proof:** a model is called better only when the evidence is 20 to 1, however often someone looks at the score.
 - **Switches and goes back in one request,** while traffic keeps coming.
@@ -42,9 +43,23 @@ The first version looked only at the last 200 articles, so it missed slow change
 **It took three tries.** Before each held-out run I [committed](https://github.com/youssefmohammedex-code/model-watch/commits/main) what the new version had to achieve. The first two found far more changes but failed on false alarms: 8.4%, where I allowed 6.3%, and then 14.1%, where I allowed 4.9%. The limits were not the problem. The 2,000 ordinary articles that everything is compared with were an unlucky sample, and so were the next 10,000. Over a long look even a small tilt adds up. The third version compares with 50,000 articles, keeps the same limits, and was tested on 47,842 articles from 2004 that neither the live model nor any alert setting had seen. The newer articles in the test are the same in all three runs.
 
 - **A very slow change can still be missed.** With a tenth newer articles, 41% of streams of 2,000 end without an alert.
-- **An alert means "different", not "wrong".** It needs no correct answers, which is why it is fast. How many answers are right comes from people reviewing a random sample.
+- **An alert means "different", not "wrong".** That is why it comes with an estimate of how many answers are still right.
 
 The newer articles come from Wikinews, and the old ones from AG News. The two differ in style as well as age, so this shows that the service notices different news, not age alone.
+
+### How many answers are still right?
+
+Nobody has checked the latest articles yet, but two things hint at the answer: how sure the model is, and how familiar the article is. From 50,000 articles from 2004 the service has learned how often such an answer is right.
+
+| Articles | Really right | Estimate | The model's own confidence |
+|---|---|---|---|
+| Live model, articles from 2004 | 92.1% | **92.2%** | 92.9% |
+| Live model, newer | 88.0% | **87.8%** | 90.6% |
+| Live model, 660 other newer ones | 86.2% | **87.4%** | 90.1% |
+| Newer model, the same 660 | 90.5% | **91.4%** | 92.6% |
+
+- **It is closer than a small review.** For the last 200 articles the estimate is typically off by 1.7 to 2.2 points. Reviewing 20 of them by hand is off by 5.7 to 7.0.
+- **It tends to be too kind.** On three of the four sets of newer articles I tried, tuning included, it was 0.9 to 1.6 points too high. A mistake the model makes with full confidence, on an article that looks ordinary, stays invisible. So a trial is still decided by people's reviews only.
 
 ### Does the trial pick the right model?
 
@@ -138,7 +153,7 @@ Invoke-RestMethod http://localhost:8000/v1/classify -Method Post -Headers $key -
 | `POST /v1/alerts/{id}/close` | Closes an alert, or accepts the news as the new normal | admin |
 | `GET /health`, `GET /metrics` | For monitoring (Prometheus) | none, admin |
 
-To add a model of your own, put its folder in `models/`, with the same files as the two that are there.
+To add a model of your own, put its folder in `models/`, with the same files as the two that are there. In `reference.json`, `right` and `usually_right` may be left out: the service then shows no estimate of right answers.
 
 ## How it works
 
@@ -164,7 +179,7 @@ flowchart LR
 ### Limits
 
 - After a switch, or when the latest articles are accepted as the new normal, there are only 200 to 2,000 articles to compare with. Small changes then take longer to notice.
-- The alert knows only what its reference articles look like. It can't say whether a change makes the answers worse.
+- The alert knows only what its reference articles look like. The estimate of right answers is learned from old articles too, so a new kind of mistake can fool it.
 - The usage limit per key is counted in the database, so requests that arrive at the same instant can go slightly over it.
 - Someone has to review articles. At the usual one in ten picked for review, the good candidate above would need about 2,200 articles of traffic.
 - In the demo, the models' answers were worked out beforehand and a pretend reviewer checks every article. The checks, alerts, trials and switches are the real code, on a private in-memory database for each visitor.
@@ -178,9 +193,9 @@ python -m pytest -q
 ruff check .
 ```
 
-85 tests, run on Windows and Linux in GitHub Actions, with the 58 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models. The online demo has [its own tests](web/test_page.py), a visit in the engines of Chrome, Firefox and Safari, and is published only when everything passes.
+87 tests, run on Windows and Linux in GitHub Actions, with the 59 that use the database repeated on PostgreSQL. They cover keys and limits, a database that fails, models that can't be loaded, two workers at once, switching back and forth while four clients keep sending, the database migrations, the statistics against known values, a whole demo visit, and both real models. The online demo has [its own tests](web/test_page.py), a visit in the engines of Chrome, Firefox and Safari, and is published only when everything passes.
 
-To repeat the measurements: `python -m eval.alerts`, `python -m eval.trials` and `python -m eval.speed`. They need no other data, because the models' answers are saved in [eval/scores](eval/scores). `--tune` runs the first two on the tuning articles.
+To repeat the measurements: `python -m eval.alerts`, `python -m eval.right`, `python -m eval.trials` and `python -m eval.speed`. They need no other data, because the models' answers are saved in [eval/scores](eval/scores). `--tune` runs the first three on the tuning articles.
 
 | Folder | What's in it |
 |---|---|

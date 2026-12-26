@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const own = new URLSearchParams(location.search).has("own");
 const inBrowser = document.body.dataset.runs === "browser"; // the public page has no server: see in-browser.js
 const PACE = 350; // ms between batches while playing
+const ESTIMATE_ERROR = 0.02; // the estimate of right answers is typically this far off (eval/right.py)
 const LIMIT_ROOM = 1.5; // the chart is at least this many times as high as the alert line
 
 let state = null;
@@ -105,11 +106,12 @@ function scene() {
     const after = !own && newSince && alert.article >= newSince
       ? `The alert went off after ${count(alert.article - newSince + 1, "newer article")}. ` : "";
     const { probably_right: now, usually_right: usual } = live;
-    const worse = now && usual && now < usual - 0.01
-      ? `Probably ${whole(now)} of its latest answers are right, against ${whole(usual)} usually.` : "Its answers may be getting worse.";
+    const quality = !now || !usual ? "Its answers may be getting worse."
+      : now < usual - ESTIMATE_ERROR ? `Probably only ${whole(now)} of its latest answers are right, against ${whole(usual)} usually.`
+        : `So far its answers seem about as good as usual: probably ${whole(now)} are right.`;
     return { mood: "alarm", headline: alert.kind === "news" ? "The news has changed" : "The mix of topics has changed",
       detail: alert.kind === "news"
-        ? `${after}The latest ones no longer look like those ${nameOf(live.model)} was checked on. ${worse}`
+        ? `${after}The latest ones no longer look like those ${nameOf(live.model)} was checked on. ${quality}`
         : `${after}The model is sorting articles into different topics than usual. That can be a busy week for one topic, `
           + "or a model going wrong.",
       buttons: own || live.model === "recent" ? [] : [{ text: "Try out a newer model", act: "trial" }, { ...newer }] };

@@ -1,0 +1,34 @@
+{
+  "classic, articles from 2004": {
+    "really_right": 0.9213,
+    "estimate": 0.922,
+    "confidence": 0.9293
+  },
+  "classic, newer": {
+    "really_right": 0.8799,
+    "estimate": 0.8781,
+    "confidence": 0.9059
+  },
+  "classic, unseen newer": {
+    "really_right": 0.8624,
+    "estimate": 0.8738,
+    "confidence": 0.9012
+  },
+  "recent, unseen newer": {
+    "really_right": 0.9052,
+    "estimate": 0.9142,
+    "confidence": 0.926
+  },
+  "last 200, 0% newer": {
+    "estimate_typically_off_by": 0.0173,
+    "reviewing_20_typically_off_by": 0.0568
+  },
+  "last 200, 50% newer": {
+    "estimate_typically_off_by": 0.0194,
+    "reviewing_20_typically_off_by": 0.0643
+  },
+  "last 200, 100% newer": {
+    "estimate_typically_off_by": 0.0215,
+    "reviewing_20_typically_off_by": 0.0697
+  }
+}

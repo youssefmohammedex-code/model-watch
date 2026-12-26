@@ -3,6 +3,7 @@
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -101,6 +102,7 @@ def test_references_fit_the_limits(models):
     for name in models.names():
         reference = models.reference(name)
         assert len(reference.familiarity) == sum(reference.topics) == 2000 > watch.WINDOW
+        assert np.bincount(reference.labels, minlength=4).tolist() == reference.topics
 
 
 def test_command_line(tmp_path, monkeypatch, capsys):

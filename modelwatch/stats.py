@@ -23,6 +23,28 @@ def distribution_gap(reference: np.ndarray, window: np.ndarray) -> float:
     return float(gap * np.sqrt(len(reference) * len(window) / (len(reference) + len(window))))
 
 
+def places(reference: np.ndarray, reference_topics: np.ndarray, values: np.ndarray, topics: np.ndarray) -> np.ndarray:
+    """Where each value stands among the reference values of its own topic: near 0 is lowest, 1 highest.
+
+    Ordinary articles are spread evenly, whatever their topic. A topic the reference doesn't have says nothing: 1/2.
+    """
+    out = np.empty(len(values))
+    for topic in np.unique(topics):
+        same, mine = np.sort(reference[reference_topics == topic]), topics == topic
+        below, upto = (np.searchsorted(same, values[mine], side=side) for side in ("left", "right"))
+        out[mine] = (below + upto + 1) / (2 * len(same) + 2)
+    return out
+
+
+def drop(placed: np.ndarray, reference_size: int) -> float:
+    """How far places lie below the middle on average, in standard errors. 0 if they don't.
+
+    The reference is a sample too, so a small one counts for less. That makes one limit work for any size.
+    """
+    n = len(placed)
+    return max(0.0, float((0.5 - placed.mean()) * np.sqrt(12 * n * reference_size / (n + reference_size))))
+
+
 def topic_gap(reference: np.ndarray, window: np.ndarray) -> float:
     """How differently two samples are divided between topics (the two-sample chi-square statistic). Takes counts."""
     reference, window = np.asarray(reference, float), np.asarray(window, float)

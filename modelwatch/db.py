@@ -65,6 +65,9 @@ class Deployment(Base):
     reference: Mapped[list[float]] = mapped_column(JSON, deferred=True)
     reference_topics: Mapped[list[int]] = mapped_column(JSON, deferred=True)
     reference_from: Mapped[str] = mapped_column(String(200))
+    # The topic of each article in the reference, as a number. None: from before these were kept.
+    reference_labels: Mapped[list[int] | None] = mapped_column(JSON(none_as_null=True), deferred=True)
+    reference_until: Mapped[int | None] = mapped_column(Integer)  # its last article, if these were accepted as normal
 
 
 class Prediction(Base):
@@ -127,6 +130,7 @@ class Check(Base):
     prediction_id: Mapped[int] = mapped_column(ForeignKey("predictions.id"))
     news: Mapped[float] = mapped_column(Float)
     topics: Mapped[float] = mapped_column(Float)
+    news_long: Mapped[float | None] = mapped_column(Float)  # None: from before there was a long look
     created_at: Mapped[datetime] = mapped_column(UtcTime, default=now)
 
 

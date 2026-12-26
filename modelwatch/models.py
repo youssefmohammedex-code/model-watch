@@ -18,6 +18,7 @@ class Reference:
     familiarity: list[float]
     topics: list[int]
     source: str
+    labels: list[int] | None = None  # the topic of each article, as a number. None: from before these were kept
 
 
 class Model(Protocol):

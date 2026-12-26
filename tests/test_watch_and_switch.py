@@ -55,6 +55,46 @@ def test_changed_topics_raise_their_own_alert(service):
     assert "topics" in open_alerts(service)
 
 
+def test_a_small_change_raises_an_alert_in_the_long_run(service):
+    """Every article is a little less familiar: too little for the short look, plain in the long one."""
+    send(service, articles(1000, familiarity=0.8975))
+    work(service)
+    assert open_alerts(service) == ["news"]
+    assert max(c["news"] for c in service.status()["checks"]) < watch.NEWS_LIMIT
+
+
+def test_a_busy_week_for_a_familiar_topic_is_not_a_change_of_news(service):
+    """Sports always reads as more familiar here. More of it changes the mix, not the news."""
+    with service.session() as db:
+        live = service.live(db)
+        live.reference = [f + 0.05 * (t == 1) for f, t in zip(live.reference, live.reference_labels, strict=True)]
+        db.commit()
+    send(service, [f"Sports {float(t.split()[1]) + 0.05:.5f} x" if i % 2 else t for i, t in enumerate(articles(400))])
+    work(service)
+    assert open_alerts(service) == ["topics"]
+
+
+def test_the_long_look_starts_after_a_new_normal(service):
+    send(service, articles(1000, familiarity=0.8975))
+    work(service)
+    service.close_alert(service.status()["alerts"][0]["id"], new_normal=True)
+    send(service, articles(100, familiarity=0.8975, seed=5))
+    work(service)
+    assert service.status()["checks"][-1]["news_long"] == 0  # too few articles since then
+    send(service, articles(400, familiarity=0.8975, seed=6))
+    work(service)
+    assert open_alerts(service) == [] and service.status()["checks"][-1]["news_long"] < watch.NEWS_LONG_LIMIT
+
+
+def test_a_model_from_before_the_long_look_is_still_watched(service):
+    with service.session() as db:
+        service.live(db).reference_labels = None
+        db.commit()
+    send(service, articles(300) + ["Sports 0.85 x"] * 200)
+    work(service)
+    assert sorted(open_alerts(service)) == ["news", "topics"]
+
+
 def test_too_few_articles_to_check(service):
     send(service, articles(watch.WINDOW - 1, familiarity=0.5))
     work(service)

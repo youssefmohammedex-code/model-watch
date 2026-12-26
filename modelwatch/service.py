@@ -237,13 +237,14 @@ class Service:
         if reference is None:
             earlier = db.scalar(select(Deployment).where(Deployment.model == model)
                                 .order_by(Deployment.id.desc()).limit(1))
-            reference = (Reference(earlier.reference, earlier.reference_topics, earlier.reference_from) if earlier
-                         else self.models.reference(model))
+            reference = (Reference(earlier.reference, earlier.reference_topics, earlier.reference_from,
+                                   earlier.reference_labels) if earlier else self.models.reference(model))
         self._end_trial(db, "went live" if trial else "stopped: the live model changed")
         db.execute(update(Alert).where(Alert.closed_at.is_(None)).values(
             closed_at=now(), closed_because=f"{model} went live"))
         new = Deployment(model=model, reason=reason, reference=reference.familiarity,
-                         reference_topics=reference.topics, reference_from=reference.source)
+                         reference_topics=reference.topics, reference_from=reference.source,
+                         reference_labels=reference.labels)
         db.add(new)
         db.flush()
         return new
@@ -257,7 +258,7 @@ class Service:
             return None
         labels = self.models.get(trial.model).labels
         return Reference([r[0] for r in rows], counts([r[1] for r in rows], labels).tolist(),
-                         f"the last {len(rows):,} articles of its trial")
+                         f"the last {len(rows):,} articles of its trial", [labels.index(r[1]) for r in rows])
 
     # --- alerts
 
@@ -270,11 +271,14 @@ class Service:
             alert.closed_at, alert.closed_because = now(), "accepted as the new normal" if new_normal else "closed"
             if new_normal:
                 deployment = db.get(Deployment, alert.deployment_id)
-                rows = db.execute(select(Prediction.familiarity, Prediction.label)
+                rows = db.execute(select(Prediction.familiarity, Prediction.label, Prediction.id)
                                   .where(Prediction.deployment_id == deployment.id)
                                   .order_by(Prediction.id.desc()).limit(watch.WINDOW)).all()
                 deployment.reference = [r[0] for r in rows]
-                deployment.reference_topics = counts([r[1] for r in rows], self.topics(db)).tolist()
+                labels = self.models.get(deployment.model).labels
+                deployment.reference_topics = counts([r[1] for r in rows], labels).tolist()
+                deployment.reference_labels = [labels.index(r[1]) for r in rows]
+                deployment.reference_until = rows[0][2]  # the long look starts after these
                 deployment.reference_from = f"{len(rows)} articles accepted as the new normal"
             db.commit()
 
@@ -305,9 +309,10 @@ class Service:
                             "limit": a.limit, "article": a.prediction_id, "opened_at": a.opened_at,
                             "closed_at": a.closed_at, "closed_because": a.closed_because} for a in alerts],
                 "checks": [{"article": c.prediction_id, "deployment": c.deployment_id, "news": c.news,
-                            "topics": c.topics} for c in checks],
-                "limits": {"news": watch.NEWS_LIMIT, "topics": watch.TOPICS_LIMIT, "window": watch.WINDOW,
-                           "every": watch.EVERY},
+                            "news_long": c.news_long, "topics": c.topics} for c in checks],
+                "limits": {"news": watch.NEWS_LIMIT, "news_long": watch.NEWS_LONG_LIMIT,
+                           "topics": watch.TOPICS_LIMIT, "window": watch.WINDOW,
+                           "long_window": watch.LONG_WINDOW, "every": watch.EVERY},
                 "trial": {"model": trial.model, "since": trial.started_at, "auto_switch": trial.auto_switch,
                           "answered": db.scalar(select(func.count()).select_from(TrialAnswer).where(
                               TrialAnswer.trial_id == trial.id)), **self.compare(db, trial)} if trial else None,

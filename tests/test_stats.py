@@ -4,7 +4,9 @@ from math import exp, log
 import numpy as np
 import pytest
 
-from modelwatch.stats import distribution_gap, log_evidence, share_right, topic_gap, verdict
+from eval.alerts import readings
+from modelwatch import watch
+from modelwatch.stats import distribution_gap, drop, log_evidence, places, share_right, topic_gap, verdict
 
 
 def test_distribution_gap_known_values():
@@ -18,6 +20,32 @@ def test_distribution_gap_ignores_order():
     rng = np.random.default_rng(0)
     a, b = rng.normal(size=300), rng.normal(0.3, size=200)
     assert distribution_gap(a, b) == distribution_gap(rng.permutation(a), rng.permutation(b))
+
+
+def test_places_compare_within_a_topic():
+    reference, topics = np.array([1.0, 2, 3, 10, 20, 30]), np.array([0, 0, 0, 1, 1, 1])
+    placed = places(reference, topics, np.array([2.0, 20, 0, 99, 5]), np.array([0, 1, 0, 1, 2]))
+    assert placed == pytest.approx([.5, .5, 1 / 8, 7 / 8, .5])  # the last topic isn't in the reference
+
+
+def test_drop_is_in_standard_errors():
+    rng = np.random.default_rng(0)
+    apart = [rng.random(400).mean() - rng.random(100).mean() for _ in range(4000)]
+    assert np.std(apart) * np.sqrt(12 * 80) == pytest.approx(1, abs=0.05)  # 80 = 100 * 400 / (100 + 400)
+    assert drop(np.full(100, 0.4), 400) == pytest.approx(0.1 * np.sqrt(12 * 80))
+    assert drop(np.full(100, 0.6), 400) == 0  # more familiar than usual is no reason to worry
+
+
+def test_the_measurements_use_what_the_service_does():
+    rng = np.random.default_rng(0)
+    ref = {"familiarity": rng.random(500), "predicted": rng.integers(0, 4, 500)}
+    s = {"familiarity": rng.random(2600) * 0.95, "predicted": rng.integers(0, 4, 2600)}
+    fast = readings(ref, s)
+    for check in (0, 30, len(fast["news"]) - 1):
+        end = watch.WINDOW + check * watch.EVERY
+        latest = slice(max(0, end - watch.LONG_WINDOW), end)
+        for r in watch.read(ref["familiarity"], ref["predicted"], s["familiarity"][latest], s["predicted"][latest]):
+            assert fast[r.kind][check] == pytest.approx(r.value, abs=1e-3)
 
 
 def test_topic_gap():

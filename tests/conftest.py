@@ -56,7 +56,8 @@ class FakeModels:
 
     def reference(self, name):
         rng = random.Random(0)
-        return Reference([rng.gauss(0.9, 0.02) for _ in range(2000)], [500] * 4, "its test articles")
+        return Reference([rng.gauss(0.9, 0.02) for _ in range(2000)], [500] * 4, "its test articles",
+                         [i % 4 for i in range(2000)])
 
 
 @pytest.fixture

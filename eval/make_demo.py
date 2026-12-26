@@ -39,9 +39,10 @@ def main() -> None:
     for name in ("classic", "recent"):
         model = Classifier(ROOT / "models" / name)
         answers = model.classify(ordinary)
+        labels = [LABELS.index(a.label) for a in answers]
         reference = {"familiarity": [round(a.familiarity, 4) for a in answers],
-                     "topics": np.bincount([LABELS.index(a.label) for a in answers], minlength=4).tolist(),
-                     "source": "2,000 articles from 2004"}
+                     "topics": np.bincount(labels, minlength=4).tolist(), "source": "2,000 articles from 2004",
+                     "labels": labels}
         path = ROOT / "models" / name / "reference.json"
         path.write_text(json.dumps(reference) + "\n", encoding="utf-8", newline="\n")
         demo["references"][name] = reference

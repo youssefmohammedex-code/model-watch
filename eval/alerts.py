@@ -5,12 +5,12 @@
 
 Every number comes from many simulated streams: articles arrive in random order and the watch checks as they come.
 
-    reference   10,000 AG News articles
-    tuning      20,000 others, and every second Wikinews article
-    held out    20,000 more, and the other Wikinews articles (2,433)
+    reference   50,000 AG News articles, thinned to 10,000 numbers: the file the service uses
+    tuning      the same ones, and every second Wikinews article
+    held out    47,842 other AG News articles, and the other Wikinews articles (2,433)
 
-While tuning, every stream gets a reference of its own, drawn from the first two sets of AG News articles. With a single
-one, the limits would fit the luck of that sample.
+While tuning, every stream gets a reference of its own, drawn from 30,000 random ones of the 50,000, and articles from
+the other 20,000. With a single reference, the limits would fit the luck of that sample.
 
 "Before" is how the service watched until December 2026: only the last 200 articles, all topics together, against a
 reference of 2,000. It is replayed on the same streams.
@@ -49,10 +49,20 @@ def part(d: dict, rows) -> dict:
     return {k: v[rows] for k, v in d.items()}
 
 
+def thin(familiarity: np.ndarray, topics: np.ndarray, keep_one_in: int = 5) -> np.ndarray:
+    """The rows of a smaller sample that is spread like the whole one: every fifth article, in order of familiarity,
+    within each topic."""
+    return np.lexsort((familiarity, topics))[keep_one_in // 2::keep_one_in]
+
+
 def data() -> dict[str, dict]:
-    more, wiki = load("more-classic"), load("wikinews-classic")
-    return {"reference": load("spare-classic"), "old_tuning": part(more, slice(0, None, 2)),
-            "new_tuning": part(wiki, slice(0, None, 2)), "old_test": part(more, slice(1, None, 2)),
+    spare, more, wiki = (load(f"{n}-classic") for n in ("spare", "more", "wikinews"))
+    old = {k: np.concatenate([spare[k], more[k]]) for k in spare}
+    file = json.loads((HERE.parent / "models" / "classic" / "reference.json").read_text(encoding="utf-8"))
+    shipped = {"familiarity": np.array(file["familiarity"]), "predicted": np.array(file["labels"])}
+    return {"old_tuning": old, "reference": shipped,
+            "reference_before": part(spare, slice(0, BEFORE_REFERENCE)),
+            "new_tuning": part(wiki, slice(0, None, 2)), "old_test": load("fresh-classic"),
             "new_test": part(wiki, slice(1, None, 2)), "ag_test": load("test-classic")}
 
 
@@ -107,7 +117,7 @@ def readings(ref: dict, s: dict) -> dict[str, np.ndarray]:
 
 
 def before(ref: dict, s: dict) -> np.ndarray:
-    return spread_gaps(ref["familiarity"][:BEFORE_REFERENCE], s["familiarity"])
+    return spread_gaps(ref["familiarity"], s["familiarity"])
 
 
 def first_alert(over: np.ndarray) -> float:
@@ -138,15 +148,18 @@ def limits_for(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
 
 def tune(streams: int) -> None:
     d, rng = data(), np.random.default_rng(1)
-    spare = {k: np.concatenate([d["reference"][k], d["old_tuning"][k]]) for k in d["reference"]}
-    new = d["new_tuning"]
+    spare, new = d["old_tuning"], d["new_tuning"]
 
     def draw(n: int, share: float, reference_size: int = REFERENCE, **how) -> dict[str, np.ndarray]:
         out = {}
         for _ in range(n):
             rows = rng.permutation(len(spare["true"]))
-            ref, s = part(spare, rows[:reference_size]), stream(rng, part(spare, rows[REFERENCE:]), new, share, **how)
-            values = {"before": before(ref, s), **readings(ref, s)}
+            ref = part(spare, rows[:3 * reference_size if reference_size == REFERENCE else reference_size])
+            earlier = part(ref, slice(0, BEFORE_REFERENCE))
+            if reference_size == REFERENCE:
+                ref = part(ref, thin(ref["familiarity"], ref["predicted"], 3))
+            s = stream(rng, part(spare, rows[3 * REFERENCE:]), new, share, **how)
+            values = {"before": before(earlier, s), **readings(ref, s)}
             placed = places(ref["familiarity"], ref["predicted"], s["familiarity"], s["predicted"])
             values |= {f"long {w}": drops(placed, reference_size, w) for w in (500, 1000)}
             for k, v in values.items():
@@ -196,7 +209,7 @@ def run_case(name: str, streams: int) -> dict:
     for _ in range(streams):
         s = stream(rng, old, d["new_test"], share, **how)
         v = readings(d["reference"], s)
-        delays["before"].append(first_alert(before(d["reference"], s) >= BEFORE_LIMIT))
+        delays["before"].append(first_alert(before(d["reference_before"], s) >= BEFORE_LIMIT))
         over = {k: v[k] >= limit for k, limit in LIMITS.items()}
         for k, o in {"either": over["news"] | over["news_long"], **over}.items():
             delays[k].append(first_alert(o))

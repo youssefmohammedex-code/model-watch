@@ -5,8 +5,9 @@
 Needs the data and trained models of my cpu-text-classifier project. The saved answers (eval/scores/) are committed, so
 the experiments run without either. Sets:
 
-    spare      10,000 AG News articles (2004) that no live model was trained on: their reference
-    more       40,000 others: every second one for tuning, the rest held out
+    spare      10,000 AG News articles (2004) that no live model was trained on: for their reference
+    more       40,000 others: also for the reference, and for tuning
+    fresh      the 47,842 that are left: held out
     test       AG News' own test set, 7,600 articles
     wikinews   4,865 Wikinews articles, 2006 to 2023. The recent model was TRAINED on them, so only the classic model
                is ever scored here
@@ -36,6 +37,14 @@ def articles(path: Path) -> tuple[list[str], list[int], list[str]]:
             [r["date"] for r in rows])
 
 
+def unused(train: pd.DataFrame, full: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """The articles from 2004 that weren't used for training, in three parts."""
+    rest = full[~full.text.isin(set(train.text))]
+    spare = rest.sample(10_000, random_state=0)
+    more = rest.drop(spare.index).sample(40_000, random_state=1)
+    return {"spare": spare, "more": more, "fresh": rest.drop(spare.index).drop(more.index)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--classifier", type=Path, required=True)
@@ -43,13 +52,9 @@ def main() -> None:
     args = parser.parse_args()
     root = args.classifier
     train, full, test = (pd.read_parquet(root / "data" / f"{n}.parquet") for n in ("train", "train_full", "test"))
-    unused = full[~full.text.isin(set(train.text))]
-    spare = unused.sample(10_000, random_state=0)
-    more = unused.drop(spare.index).sample(40_000, random_state=1)
     wiki, recent, headlines = (articles(root / p) for p in ("data/wikinews.jsonl", "eval/recent_news.jsonl",
                                                             "eval/headlines.jsonl"))
-    sets = {"spare": (spare.text.tolist(), spare.label.tolist(), None),
-            "more": (more.text.tolist(), more.label.tolist(), None),
+    sets = {**{k: (v.text.tolist(), v.label.tolist(), None) for k, v in unused(train, full).items()},
             "test": (test.text.tolist(), test.label.tolist(), None), "wikinews": wiki,
             "unseen": tuple(a + b for a, b in zip(recent, headlines, strict=True))}
     sets = {k: v for k, v in sets.items() if not args.sets or k in args.sets}

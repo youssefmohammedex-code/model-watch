@@ -11,9 +11,9 @@ from modelwatch.stats import distribution_gap, drop, places, topic_gap
 WINDOW = 200  # each check looks at this many of the latest articles
 LONG_WINDOW = 2_000  # and, for changes too small to show in those, at up to this many
 EVERY = 25  # it runs once per this many new ones
-NEWS_LIMIT = 2.14  # together with NEWS_LONG_LIMIT: 1 in 40 streams of 2,000 ordinary articles goes over one of them
+NEWS_LIMIT = 2.14  # together with NEWS_LONG_LIMIT: about 1 in 50 streams of 2,000 ordinary articles goes over one
 NEWS_LONG_LIMIT = 3.03
-TOPICS_LIMIT = 16.93  # 1 in 40 again
+TOPICS_LIMIT = 16.93  # about 1 in 40
 
 
 @dataclass(frozen=True)

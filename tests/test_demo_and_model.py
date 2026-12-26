@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from modelwatch import api, demo, demo_api, watch
+from modelwatch import api, demo, demo_api
 from modelwatch.__main__ import main
 from modelwatch.models import ModelFolder
 from modelwatch.settings import ROOT, Settings
@@ -98,10 +98,10 @@ def test_real_models(models, name):
     assert len(model.classify(["word " * 2000])) == 1
 
 
-def test_references_fit_the_limits(models):
+def test_references_are_complete(models):
     for name in models.names():
         reference = models.reference(name)
-        assert len(reference.familiarity) == sum(reference.topics) == 2000 > watch.WINDOW
+        assert len(reference.familiarity) == sum(reference.topics) == 10_000
         assert np.bincount(reference.labels, minlength=4).tolist() == reference.topics
 
 

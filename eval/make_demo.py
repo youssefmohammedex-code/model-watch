@@ -2,7 +2,7 @@
 
     python -m eval.make_demo --classifier ../cpu-text-classifier
 
-    models/<name>/reference.json   what ordinary articles look like to the model: its answers on 2,000 AG News articles
+    models/<name>/reference.json   what ordinary articles look like to the model: its answers on 10,000 AG News articles
                                    from 2004 that neither model was trained on
     web/demo.json                  the articles of the demo with both models' answers: 600 from AG News' test set, and
                                    the 660 Wikinews articles that neither model was trained on
@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--classifier", type=Path, required=True)
     source = parser.parse_args().classifier
     train, full, test = (pd.read_parquet(source / "data" / f"{n}.parquet") for n in ("train", "train_full", "test"))
-    ordinary = full[~full.text.isin(set(train.text))].sample(10_000, random_state=0).text.tolist()[:2000]
+    ordinary = full[~full.text.isin(set(train.text))].sample(10_000, random_state=0).text.tolist()
     old = test.drop_duplicates("text").sample(600, random_state=0)
     demo = {"old": [{"text": t, "topic": LABELS[y]} for t, y in zip(old.text, old.label, strict=True)], "new": []}
     for name in ("eval/recent_news.jsonl", "eval/headlines.jsonl"):
@@ -41,7 +41,7 @@ def main() -> None:
         answers = model.classify(ordinary)
         labels = [LABELS.index(a.label) for a in answers]
         reference = {"familiarity": [round(a.familiarity, 4) for a in answers],
-                     "topics": np.bincount(labels, minlength=4).tolist(), "source": "2,000 articles from 2004",
+                     "topics": np.bincount(labels, minlength=4).tolist(), "source": "10,000 articles from 2004",
                      "labels": labels}
         path = ROOT / "models" / name / "reference.json"
         path.write_text(json.dumps(reference) + "\n", encoding="utf-8", newline="\n")

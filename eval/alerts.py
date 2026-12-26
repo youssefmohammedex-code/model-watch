@@ -5,12 +5,15 @@
 
 Every number comes from many simulated streams: articles arrive in random order and the watch checks as they come.
 
-    reference   2,000 spare AG News articles
-    tuning      the other 8,000 spare ones, and every second Wikinews article
-    held out    AG News' test set (7,600), and the other Wikinews articles (2,433)
+    reference   10,000 AG News articles
+    tuning      20,000 others, and every second Wikinews article
+    held out    20,000 more, and the other Wikinews articles (2,433)
 
-While tuning, every stream gets a reference of its own, drawn from all 10,000 spare articles. With a single one, the
-limits would fit the luck of that sample.
+While tuning, every stream gets a reference of its own, drawn from the first two sets of AG News articles. With a single
+one, the limits would fit the luck of that sample.
+
+"Before" is how the service watched until December 2026: only the last 200 articles, all topics together, against a
+reference of 2,000. It is replayed on the same streams.
 
 Wikinews has World articles only from 2011 on, so newer articles are drawn with the four topics equally likely.
 Otherwise a change of topics would pass for a change of news.
@@ -30,6 +33,8 @@ from modelwatch.stats import places
 
 HERE = Path(__file__).parent
 STREAM = 2_000
+REFERENCE = 10_000
+BEFORE_LIMIT, BEFORE_REFERENCE = 1.96, 2_000
 FALSE_ALARMS = 0.025  # tuned: the share of 2,000-article streams of ordinary old news that may set off an alert
 FIELDS = ("familiarity", "predicted")
 LIMITS = {"news": watch.NEWS_LIMIT, "news_long": watch.NEWS_LONG_LIMIT, "topics": watch.TOPICS_LIMIT}
@@ -45,9 +50,10 @@ def part(d: dict, rows) -> dict:
 
 
 def data() -> dict[str, dict]:
-    spare, wiki = load("spare-classic"), load("wikinews-classic")
-    return {"spare": spare, "reference": part(spare, slice(0, 2000)), "new_tuning": part(wiki, slice(0, None, 2)),
-            "old_test": load("test-classic"), "new_test": part(wiki, slice(1, None, 2))}
+    more, wiki = load("more-classic"), load("wikinews-classic")
+    return {"reference": load("spare-classic"), "old_tuning": part(more, slice(0, None, 2)),
+            "new_tuning": part(wiki, slice(0, None, 2)), "old_test": part(more, slice(1, None, 2)),
+            "new_test": part(wiki, slice(1, None, 2)), "ag_test": load("test-classic")}
 
 
 def balanced(rng: np.random.Generator, true: np.ndarray, n: int, weights=(1, 1, 1, 1)) -> np.ndarray:
@@ -100,6 +106,10 @@ def readings(ref: dict, s: dict) -> dict[str, np.ndarray]:
             "topics": topic_gaps(ref["predicted"], s["predicted"])}
 
 
+def before(ref: dict, s: dict) -> np.ndarray:
+    return spread_gaps(ref["familiarity"][:BEFORE_REFERENCE], s["familiarity"])
+
+
 def first_alert(over: np.ndarray) -> float:
     """How many articles had arrived when the alert went off (infinity: never)."""
     at = np.flatnonzero(over)
@@ -128,14 +138,15 @@ def limits_for(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
 
 def tune(streams: int) -> None:
     d, rng = data(), np.random.default_rng(1)
-    spare, new = d["spare"], d["new_tuning"]
+    spare = {k: np.concatenate([d["reference"][k], d["old_tuning"][k]]) for k in d["reference"]}
+    new = d["new_tuning"]
 
-    def draw(n: int, share: float, reference_size: int = 2000, **how) -> dict[str, np.ndarray]:
+    def draw(n: int, share: float, reference_size: int = REFERENCE, **how) -> dict[str, np.ndarray]:
         out = {}
         for _ in range(n):
             rows = rng.permutation(len(spare["true"]))
-            ref, s = part(spare, rows[:reference_size]), stream(rng, part(spare, rows[2000:]), new, share, **how)
-            values = {"as before": spread_gaps(ref["familiarity"], s["familiarity"]), **readings(ref, s)}
+            ref, s = part(spare, rows[:reference_size]), stream(rng, part(spare, rows[REFERENCE:]), new, share, **how)
+            values = {"before": before(ref, s), **readings(ref, s)}
             placed = places(ref["familiarity"], ref["predicted"], s["familiarity"], s["predicted"])
             values |= {f"long {w}": drops(placed, reference_size, w) for w in (500, 1000)}
             for k, v in values.items():
@@ -149,7 +160,7 @@ def tune(streams: int) -> None:
     print(f"{streams} ordinary streams of {STREAM:,} articles. {FALSE_ALARMS:.1%} of them set off a false alarm in "
           "each row.\nStreams with an alert (median articles until then):\n")
     print(f"{'':42}{'limits':14}" + "".join(f"{c:>16}" for c in cases))
-    ways = {"the last 200, all topics together": ("as before", None), "the last 200, within topics": ("news", None),
+    ways = {"the last 200, all topics together": ("before", None), "the last 200, within topics": ("news", None),
             **{f"the same, and the last {w:,}": ("news", k)
                for w, k in ((500, "long 500"), (1000, "long 1000"), (watch.LONG_WINDOW, "news_long"))}}
     for name, (a, b) in ways.items():
@@ -161,8 +172,8 @@ def tune(streams: int) -> None:
         print(f"{name:42}{la:.2f}  {'' if b is None else f'{lb:.2f}':8}" + "".join(f"{c:>16}" for c in cells))
     print(f"\ntopics limit {np.quantile(top['topics'], 1 - FALSE_ALARMS):.2f}")
     print("\nFalse alarms with the limits in watch.py, by the size of the reference:")
-    for size in (200, 500, 2000):
-        v = old if size == 2000 else draw(streams // 2, 0, size)
+    for size in (200, 2000, REFERENCE):
+        v = old if size == REFERENCE else draw(streams // 2, 0, size)
         over = {"news": v["news"] >= watch.NEWS_LIMIT, "news_long": v["news_long"] >= watch.NEWS_LONG_LIMIT}
         print(f"{size:6}  " + "  ".join(f"{k} {o.any(axis=1).mean():.1%}" for k, o in over.items())
               + f"  either {(over['news'] | over['news_long']).any(axis=1).mean():.1%}")
@@ -172,30 +183,38 @@ def tune(streams: int) -> None:
 
 CASES = {"old news": (0, {}), "10% newer": (.1, {}), "25% newer": (.25, {}), "50% newer": (.5, {}),
          "all newer": (1, {}), "old news, sports doubled": (0, {"weights": (1, 2, 1, 1)}),
-         "old news, 6,000 articles": (0, {"n": 6000}), "10% newer, 6,000 articles": (.1, {"n": 6000}),
+         "old news, AG's test set": (0, {}), "old news, 6,000 articles": (0, {"n": 6000}),
+         "10% newer, 6,000 articles": (.1, {"n": 6000}),
          "change after 600": (1, {"n": 1600, "change_at": 600})}  # how many newer ones until the alert?
 
 
 def run_case(name: str, streams: int) -> dict:
     d, rng = data(), np.random.default_rng([2, list(CASES).index(name)])
     share, how = CASES[name]
-    delays = {"either": [], "news": [], "news_long": [], "topics": []}
+    old = d["ag_test" if "AG" in name else "old_test"]
+    delays = {"before": [], "either": [], "news": [], "news_long": [], "topics": []}
     for _ in range(streams):
-        v = readings(d["reference"], stream(rng, d["old_test"], d["new_test"], share, **how))
+        s = stream(rng, old, d["new_test"], share, **how)
+        v = readings(d["reference"], s)
+        delays["before"].append(first_alert(before(d["reference"], s) >= BEFORE_LIMIT))
         over = {k: v[k] >= limit for k, limit in LIMITS.items()}
         for k, o in {"either": over["news"] | over["news_long"], **over}.items():
             delays[k].append(first_alert(o))
     if "change_at" not in how:
         return {k: summary(v) for k, v in delays.items()}
-    after = np.array([at - how["change_at"] for at in delays["either"] if at > how["change_at"]])
-    return {"alert_before_the_change": 1 - len(after) / streams, "median_newer": int(np.median(after)),
-            "p90_newer": int(np.quantile(after, .9, method="higher")),
-            "max_newer": None if np.isinf(after.max()) else int(after.max())}
+    out = {}
+    for k in ("before", "either"):
+        after = np.array([at - how["change_at"] for at in delays[k] if at > how["change_at"]])
+        out[k] = {"alert_before_the_change": round(1 - len(after) / streams, 3), "median_newer": int(np.median(after)),
+                  "p90_newer": int(np.quantile(after, .9, method="higher")),
+                  "max_newer": None if np.isinf(after.max()) else int(after.max())}
+    return out
 
 
 def held_out(streams: int) -> dict:
     results = {"streams": streams, "articles_per_stream": STREAM, "window": watch.WINDOW,
-               "long_window": watch.LONG_WINDOW, "check_every": watch.EVERY, "limits": LIMITS,
+               "long_window": watch.LONG_WINDOW, "check_every": watch.EVERY, "reference": REFERENCE,
+               "limits": LIMITS,
                "accuracy": {k: round(float(np.mean([(v["predicted"] == v["true"])[v["true"] == t].mean()
                                                     for t in range(4)])), 4)
                             for k, v in data().items() if k.endswith("test")}}
